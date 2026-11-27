@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="Jupiter Studio — Operate AI">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="Jupiter Operating Centre">
   <defs>
     <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse">
       <path d="M 48 0 L 0 0 0 48" fill="none" stroke="#F8FAFC" stroke-opacity="0.05" stroke-width="1"/>
@@ -9,28 +9,29 @@
   <rect x="28" y="28" width="1144" height="574" rx="20" fill="#0B1020" fill-opacity="0.72" stroke="#F8FAFC" stroke-opacity="0.16" stroke-width="2"/>
 
   <!-- Left Typography -->
-  <text x="84" y="138" fill="#94A3B8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="20" font-weight="700" letter-spacing="4">JUPITER STUDIO · v2.3.0</text>
-  <text x="84" y="248" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, Inter, Segoe UI, sans-serif" font-size="88" font-weight="800" letter-spacing="-2">OPERATE AI.</text>
-  <text x="84" y="316" fill="#CBD5E1" font-family="-apple-system, BlinkMacSystemFont, Inter, Segoe UI, sans-serif" font-size="34" font-weight="600" letter-spacing="-0.5">Glass Box Intelligence Operating System</text>
-  <text x="84" y="378" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, Inter, Segoe UI, sans-serif" font-size="22">It's not about the AI — what is it making easy?</text>
+  <text x="84" y="132" fill="#94A3B8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" font-weight="700" letter-spacing="4">JUPITER STUDIO · v2.3.0</text>
+  <text x="84" y="216" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, Inter, Segoe UI, sans-serif" font-size="62" font-weight="800" letter-spacing="-1.5">JUPITER OPERATING</text>
+  <text x="84" y="284" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, Inter, Segoe UI, sans-serif" font-size="62" font-weight="800" letter-spacing="-1.5">CENTRE</text>
+  <text x="84" y="340" fill="#CBD5E1" font-family="-apple-system, BlinkMacSystemFont, Inter, Segoe UI, sans-serif" font-size="28" font-weight="600">Chat is a feature. Operations is the product.</text>
+  <text x="84" y="392" fill="#94A3B8" font-family="ui-monospace, monospace" font-size="18" letter-spacing="3">OBSERVE · OPERATE · VERIFY · REPLAY · AUTOMATE</text>
 
   <!-- Proof Badges -->
-  <rect x="84" y="446" width="188" height="44" rx="8" fill="#111827" stroke="#F8FAFC" stroke-opacity="0.28"/>
-  <text x="178" y="474" text-anchor="middle" fill="#F8FAFC" font-family="ui-monospace, monospace" font-size="16" font-weight="700">0.0 MB VRAM</text>
+  <rect x="84" y="454" width="188" height="44" rx="8" fill="#111827" stroke="#F8FAFC" stroke-opacity="0.28"/>
+  <text x="178" y="482" text-anchor="middle" fill="#F8FAFC" font-family="ui-monospace, monospace" font-size="16" font-weight="700">0.0 MB VRAM</text>
 
-  <rect x="288" y="446" width="212" height="44" rx="8" fill="#111827" stroke="#F8FAFC" stroke-opacity="0.28"/>
-  <text x="394" y="474" text-anchor="middle" fill="#F8FAFC" font-family="ui-monospace, monospace" font-size="16" font-weight="700">227 TESTS PASS</text>
+  <rect x="288" y="454" width="212" height="44" rx="8" fill="#111827" stroke="#F8FAFC" stroke-opacity="0.28"/>
+  <text x="394" y="482" text-anchor="middle" fill="#F8FAFC" font-family="ui-monospace, monospace" font-size="16" font-weight="700">227 TESTS PASS</text>
 
-  <rect x="516" y="446" width="198" height="44" rx="8" fill="#111827" stroke="#F8FAFC" stroke-opacity="0.28"/>
-  <text x="615" y="474" text-anchor="middle" fill="#F8FAFC" font-family="ui-monospace, monospace" font-size="16" font-weight="700">MIT · ZERO DEPS</text>
+  <rect x="516" y="454" width="198" height="44" rx="8" fill="#111827" stroke="#F8FAFC" stroke-opacity="0.28"/>
+  <text x="615" y="482" text-anchor="middle" fill="#F8FAFC" font-family="ui-monospace, monospace" font-size="16" font-weight="700">MIT · ZERO DEPS</text>
 
   <!-- Right Glass Box Geometry -->
-  <g transform="translate(940 315)">
-    <ellipse cx="0" cy="0" rx="175" ry="64" transform="rotate(-24)" fill="none" stroke="#94A3B8" stroke-opacity="0.55" stroke-width="4"/>
-    <polygon points="0,-130 112,-65 112,65 0,130 -112,65 -112,-65" fill="#111827" fill-opacity="0.88" stroke="#F8FAFC" stroke-width="4" stroke-linejoin="round"/>
-    <polyline points="-112,-65 0,0 112,-65" fill="none" stroke="#F8FAFC" stroke-opacity="0.7" stroke-width="2.5"/>
-    <line x1="0" y1="0" x2="0" y2="130" stroke="#F8FAFC" stroke-opacity="0.7" stroke-width="2.5"/>
+  <g transform="translate(950 315)">
+    <ellipse cx="0" cy="0" rx="170" ry="62" transform="rotate(-24)" fill="none" stroke="#94A3B8" stroke-opacity="0.55" stroke-width="4"/>
+    <polygon points="0,-125 108,-62 108,62 0,125 -108,62 -108,-62" fill="#111827" fill-opacity="0.88" stroke="#F8FAFC" stroke-width="4" stroke-linejoin="round"/>
+    <polyline points="-108,-62 0,0 108,-62" fill="none" stroke="#F8FAFC" stroke-opacity="0.7" stroke-width="2.5"/>
+    <line x1="0" y1="0" x2="0" y2="125" stroke="#F8FAFC" stroke-opacity="0.7" stroke-width="2.5"/>
     <circle cx="0" cy="0" r="12" fill="#F8FAFC"/>
-    <circle cx="144" cy="-64" r="7" fill="#F8FAFC"/>
+    <circle cx="140" cy="-62" r="7" fill="#F8FAFC"/>
   </g>
 </svg>

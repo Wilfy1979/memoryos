@@ -2747,7 +2747,8 @@ STUDIO_HTML = r"""<!DOCTYPE html>
       <div class="cc-card" style="background:var(--bg-rail); border-color:var(--border-strong);">
         <div class="cc-card-head">
           <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-            <span class="cc-title" style="font-size:13px; color:var(--text);">Personal Intelligence Control Centre</span>
+            <span class="cc-title" style="font-size:13px; color:var(--text);">JUPITER OPERATING CENTRE · The Operating Environment for Intelligence</span>
+            <span class="branch-pill">OBSERVE · OPERATE · VERIFY · REPLAY · AUTOMATE</span>
             <span class="branch-pill" id="cc-health-badge">Probing...</span>
             <span class="branch-pill" id="cc-ledger-badge">Ledger Unverified</span>
           </div>
@@ -2795,6 +2796,24 @@ STUDIO_HTML = r"""<!DOCTYPE html>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
             <button class="btn-mini active" id="btn-telem-poll" onclick="toggleTelemetryPolling()">Live Poll: ON</button>
             <button class="btn-mini" onclick="loadLiveTelemetry(true)">Sample Now</button>
+          </div>
+        </div>
+        <div class="cc-kpi-strip" style="margin-bottom:10px;" id="cc-capacity-strip">
+          <div class="cc-kpi-cell">
+            <span class="cc-kpi-k">Compute Capacity</span>
+            <span class="cc-kpi-v" id="cap-compute" style="font-size:14px;">READY</span>
+          </div>
+          <div class="cc-kpi-cell">
+            <span class="cc-kpi-k">Memory Capacity</span>
+            <span class="cc-kpi-v" id="cap-memory" style="font-size:14px;">READY</span>
+          </div>
+          <div class="cc-kpi-cell">
+            <span class="cc-kpi-k">Model Capacity</span>
+            <span class="cc-kpi-v" id="cap-model" style="font-size:14px;">READY</span>
+          </div>
+          <div class="cc-kpi-cell">
+            <span class="cc-kpi-k">Provider Capacity</span>
+            <span class="cc-kpi-v" id="cap-provider" style="font-size:14px;">READY</span>
           </div>
         </div>
         <div class="telem-gauges">
@@ -5055,6 +5074,11 @@ async function loadControlCentre() {
       healthScore += Math.max(0, 20 - openBreakers * 5);
       const band = healthScore >= 85 ? "GREEN" : (healthScore >= 60 ? "AMBER" : "RED");
       if (kpiH) kpiH.textContent = `${healthScore} / 100 · ${band}`;
+      const capProv = document.getElementById("cap-provider");
+      if (capProv) capProv.textContent = provOnline > 0 ? `${provOnline} ONLINE · GREEN` : "LOCAL ONLY · AMBER";
+      const capMod = document.getElementById("cap-model");
+      const selCount = document.getElementById("target-selector")?.options?.length || 0;
+      if (capMod) capMod.textContent = selCount > 0 ? `${selCount} TARGETS · GREEN` : "STANDBY · AMBER";
       const kpiM = document.getElementById("cc-kpi-model");
       const selEl = document.getElementById("target-selector");
       if (kpiM && selEl) kpiM.textContent = selEl.value || "auto:d3";
@@ -5344,6 +5368,17 @@ async function loadLiveTelemetry(force = false) {
       const lb = (loadPct >= 88 || (cur.temperature_c != null && Number(cur.temperature_c) >= 82)) ? "RED" : (loadPct >= 70 ? "AMBER" : "GREEN");
       loadStEl.textContent = lb;
       loadStEl.style.color = lb === "RED" ? "#f87171" : (lb === "AMBER" ? "#fbbf24" : "#34d399");
+    }
+    const capComp = document.getElementById("cap-compute");
+    if (capComp) {
+      const cb = loadPct >= 88 ? "CONSTRAINED · RED" : (loadPct >= 70 ? "BUSY · AMBER" : "READY · GREEN");
+      capComp.textContent = cb;
+    }
+    const capMem = document.getElementById("cap-memory");
+    if (capMem) {
+      const freeMb = Number(cur.free_vram_mb || 0);
+      const mb = vramPct >= 88 ? "TIGHT · RED" : (vramPct >= 70 ? "GUARDED · AMBER" : (freeMb > 0 ? `${freeMb} MB FREE · GREEN` : "CPU ZERO-VRAM · GREEN"));
+      capMem.textContent = mb;
     }
     if (loadBarEl) {
       loadBarEl.style.width = `${Math.max(0, Math.min(100, loadPct))}%`;
