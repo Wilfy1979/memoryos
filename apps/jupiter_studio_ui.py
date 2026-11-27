@@ -2422,11 +2422,11 @@ STUDIO_HTML = r"""<!DOCTYPE html>
 
     <div class="rail-actions">
       <button class="btn-new-session" id="btn-new-session" onclick="newSession()">
-        <span>+ New Chat</span>
+        <span>+ New Operation</span>
       </button>
 
       <div class="rail-tabs" role="tablist">
-        <button class="rail-tab active" id="tab-sessions" onclick="switchRailTab('sessions')">Chats</button>
+        <button class="rail-tab active" id="tab-sessions" onclick="switchRailTab('sessions')">Operations</button>
         <button class="rail-tab" id="tab-workspace" onclick="switchRailTab('workspace')">Files</button>
         <button class="rail-tab" id="tab-memory" onclick="switchRailTab('memory')">Frank</button>
       </div>
@@ -2731,7 +2731,7 @@ STUDIO_HTML = r"""<!DOCTYPE html>
       <!-- TIER 0: Command Deck ("Operate AI, not Ask AI") -->
       <div class="cc-card" id="cc-command-deck" style="padding:10px 14px; background:var(--bg-rail); border-color:var(--border-accent);">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-          <span class="cc-title" style="font-size:11px; letter-spacing:0.12em;">COMMAND DECK · OPERATE AI</span>
+          <span class="cc-title" style="font-size:11px; letter-spacing:0.12em;">COMMAND DECK · OBSERVE · OPERATE · VERIFY</span>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
             <button class="btn-mini" onclick="document.getElementById('ops-live-objective')?.focus()">/route</button>
             <button class="btn-mini" onclick="loadControlCentre()">/audit</button>
@@ -2747,8 +2747,8 @@ STUDIO_HTML = r"""<!DOCTYPE html>
       <div class="cc-card" style="background:var(--bg-rail); border-color:var(--border-strong);">
         <div class="cc-card-head">
           <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-            <span class="cc-title" style="font-size:13px; color:var(--text);">JUPITER OPERATING CENTRE · See What Happens Behind the Answer</span>
-            <span class="branch-pill">TRACK · REVIEW · VERIFY</span>
+            <span class="cc-title" style="font-size:13px; color:var(--text);">JUPITER OPERATING CENTRE · Observe · Operate · Verify</span>
+            <span class="branch-pill">SEE WHAT HAPPENS BEHIND THE ANSWER</span>
             <span class="branch-pill" id="cc-health-badge">Probing...</span>
             <span class="branch-pill" id="cc-ledger-badge">Ledger Unverified</span>
           </div>
