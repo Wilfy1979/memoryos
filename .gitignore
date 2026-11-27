@@ -25,3 +25,7 @@ dist/
 outputs/
 .venv/
 .venv-*/
+
+# Grant drafts – keep local only
+GRANT_APPLICATIONS_2026.md
+docs/GRANT_APPLICATIONS_2026.md

@@ -1,0 +1,38 @@
+{
+  "id": "jupiter-frank",
+  "name": "Jupiter Studio (Frank Glass Box Router)",
+  "version": "2.3.0",
+  "description": "Zero-dependency Glass Box AI coding agent & router powered by Frank-v1 (3,246-param CPU MLP, 0 MB VRAM), isolated git worktree issue fixer, and SHA-256 verifiable Trust Receipts.",
+  "repository": "https://github.com/JupiterIsland/memoryos",
+  "website": "https://jupiterisland.github.io/memoryos/",
+  "authors": [
+    "Richard John Murray <https://github.com/JupiterIsland>"
+  ],
+  "license": "MIT",
+  "license_url": "https://raw.githubusercontent.com/JupiterIsland/memoryos/main/LICENSE",
+  "icon": "./icon.svg",
+  "distribution": {
+    "uvx": {
+      "package": "memoryos==2.3.0",
+      "args": [
+        "acp"
+      ]
+    },
+    "binary": {
+      "windows-x86_64": {
+        "archive": "https://github.com/JupiterIsland/memoryos/releases/download/v2.3.0/JupiterStudio-windows-x86_64.zip",
+        "cmd": "./JupiterStudio.exe",
+        "args": [
+          "--acp"
+        ]
+      },
+      "linux-x86_64": {
+        "archive": "https://github.com/JupiterIsland/memoryos/releases/download/v2.3.0/JupiterStudio-linux-x86_64.tar.gz",
+        "cmd": "./JupiterStudio",
+        "args": [
+          "--acp"
+        ]
+      }
+    }
+  }
+}

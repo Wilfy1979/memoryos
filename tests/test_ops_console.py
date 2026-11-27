@@ -138,12 +138,31 @@ class TestOperationsConsoleUnit(unittest.TestCase):
                 models_info={"providers": {"cloud": {"ready": True}, "studio": {"ready": True}}},
                 frank_prediction={"intent": "architecture", "confidence": 0.91},
             )
-            ledger.record_run(plan, executed_target=plan.primary_target, status="completed", latency_ms=14.2)
+            ledger.record_run(
+                plan,
+                executed_target=plan.primary_target,
+                status="completed",
+                latency_ms=14.2,
+                output_preview="Audit passed with 0 blockers",
+                reasoning_trace="1. Frank-v1 -> architecture\n2. Primary selected",
+                artifacts=[{"type": "plan", "label": "Plan", "detail": "cloud:DeepSeek-V4.1-Flash"}],
+                model_used="DeepSeek-V4.1-Flash",
+                session_id="sess-1234",
+            )
             rows = ledger.list_recent(limit=5)
             self.assertEqual(len(rows), 1)
             self.assertEqual(rows[0]["op_id"], plan.op_id)
             self.assertEqual(rows[0]["executed_target"], "cloud:DeepSeek-V4.1-Flash")
             self.assertEqual(rows[0]["status"], "completed")
+            self.assertEqual(rows[0]["output_preview"], "Audit passed with 0 blockers")
+            self.assertIn("Frank-v1", rows[0]["reasoning_trace"])
+            self.assertEqual(rows[0]["artifacts"][0]["type"], "plan")
+            self.assertEqual(rows[0]["session_id"], "sess-1234")
+
+            single = ledger.get_run(plan.op_id)
+            self.assertIsNotNone(single)
+            self.assertEqual(single["model_used"], "DeepSeek-V4.1-Flash")
+            self.assertIsNone(ledger.get_run("op-nonexistent"))
 
 
 class TestOperationsConsoleHTTP(unittest.TestCase):
@@ -189,6 +208,35 @@ class TestOperationsConsoleHTTP(unittest.TestCase):
                         ledger_data = json.loads(resp.read().decode("utf-8"))
                     self.assertGreaterEqual(len(ledger_data["runs"]), 1)
                     self.assertEqual(ledger_data["runs"][0]["status"], "planned")
+
+                    # 4. Live execution dispatch (dry_run=False) returns string content & persists preview/artifacts
+                    req3 = Request(
+                        f"{base}/api/ops/dispatch",
+                        data=json.dumps({"objective": "Inspect VRAM headroom", "dry_run": False}).encode("utf-8"),
+                        headers=headers,
+                        method="POST",
+                    )
+                    with urlopen(req3, timeout=5) as resp:
+                        live_doc = json.loads(resp.read().decode("utf-8"))
+                    self.assertEqual(live_doc["status"], "COMPLETE")
+                    self.assertIsInstance(live_doc["content"], str)
+                    self.assertGreater(len(live_doc["content"]), 10)
+                    self.assertTrue(live_doc["op_id"].startswith("op-"))
+                    self.assertGreaterEqual(len(live_doc["artifacts"]), 1)
+
+                    # 5. Inspect run directly via /api/ops/run/<op_id>
+                    with urlopen(f"{base}/api/ops/run/{live_doc['op_id']}", timeout=5) as resp:
+                        run_detail = json.loads(resp.read().decode("utf-8"))
+                    self.assertTrue(run_detail["ok"])
+                    self.assertEqual(run_detail["run"]["op_id"], live_doc["op_id"])
+                    self.assertIn(live_doc["content"][:40], run_detail["run"]["output_preview"])
+
+                    # 6. Unknown op_id returns 404
+                    from urllib.error import HTTPError
+                    with self.assertRaises(HTTPError) as ctx:
+                        urlopen(f"{base}/api/ops/run/op-does-not-exist", timeout=5)
+                    self.assertEqual(ctx.exception.code, 404)
+                    ctx.exception.close()
                 finally:
                     srv.shutdown()
                     srv.server_close()

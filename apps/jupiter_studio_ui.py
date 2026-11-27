@@ -12,29 +12,29 @@ STUDIO_HTML = r"""<!DOCTYPE html>
 <style>
   :root,
   [data-theme="dark"] {
-    --bg: #08090d;
-    --bg-rail: rgba(14, 16, 23, 0.66);
-    --bg-surface: rgba(22, 25, 35, 0.54);
-    --bg-elevated: rgba(34, 38, 52, 0.64);
-    --bg-hover: rgba(226, 232, 240, 0.07);
-    --bg-active: rgba(226, 232, 240, 0.14);
-    --border: rgba(226, 232, 240, 0.13);
-    --border-strong: rgba(226, 232, 240, 0.30);
-    --border-accent: rgba(241, 245, 249, 0.62);
-    --text: #f1f5f9;
-    --text-soft: #cbd5e1;
-    --muted: #8b95a5;
-    --accent: #e2e8f0;
-    --accent-dim: rgba(226, 232, 240, 0.11);
-    --cyan: #e2e8f0;
-    --amber: #cbd5e1;
-    --orange: #e2e8f0;
-    --green: #e2e8f0;
+    --bg: #05070B;
+    --bg-rail: #0B1020;
+    --bg-surface: #111827;
+    --bg-elevated: #1A2233;
+    --bg-hover: rgba(248, 250, 252, 0.08);
+    --bg-active: rgba(248, 250, 252, 0.15);
+    --border: rgba(255, 255, 255, 0.15);
+    --border-strong: rgba(255, 255, 255, 0.28);
+    --border-accent: rgba(248, 250, 252, 0.65);
+    --text: #F8FAFC;
+    --text-soft: #CBD5E1;
+    --muted: #94A3B8;
+    --accent: #F8FAFC;
+    --accent-dim: rgba(248, 250, 252, 0.10);
+    --cyan: #E2E8F0;
+    --amber: #CBD5E1;
+    --orange: #E2E8F0;
+    --green: #F8FAFC;
     --red: #ff2a5f;
-    --purple: #cbd5e1;
-    --user-bg: rgba(28, 32, 44, 0.62);
-    --code-bg: rgba(9, 11, 16, 0.82);
-    --shadow-lg: 0 22px 56px rgba(2, 4, 10, 0.76);
+    --purple: #CBD5E1;
+    --user-bg: #1A2233;
+    --code-bg: #070A12;
+    --shadow-lg: 0 22px 56px rgba(2, 4, 10, 0.80);
     --radius-sm: 6px;
     --radius-md: 10px;
     --radius-lg: 14px;
@@ -102,11 +102,11 @@ STUDIO_HTML = r"""<!DOCTYPE html>
   }
 
   [data-theme="dark"] body {
-    background-color: #08090d;
+    background-color: #05070B;
     background-image:
-      radial-gradient(ellipse 68% 54% at 86% 6%, rgba(148, 163, 184, 0.13), transparent 64%),
-      radial-gradient(ellipse 60% 52% at 12% 94%, rgba(71, 85, 105, 0.16), transparent 66%),
-      linear-gradient(160deg, #0c0e14 0%, #08090d 52%, #11141d 100%);
+      radial-gradient(ellipse 68% 54% at 86% 6%, rgba(148, 163, 184, 0.09), transparent 64%),
+      radial-gradient(ellipse 60% 52% at 12% 94%, rgba(51, 65, 85, 0.14), transparent 66%),
+      linear-gradient(160deg, #05070B 0%, #080C16 55%, #0B1020 100%);
     background-size: 125% 125%, 125% 125%, 100% 100%;
     animation: purpleAuraShift 22s ease-in-out infinite;
   }
@@ -605,6 +605,13 @@ STUDIO_HTML = r"""<!DOCTYPE html>
     background: var(--bg-hover);
   }
 
+  .btn-mini.active {
+    border-color: var(--border-accent);
+    background: var(--accent-dim);
+    color: var(--text);
+    font-weight: 700;
+  }
+
   .ws-file-scroll {
     flex: 1;
     overflow-y: auto;
@@ -878,10 +885,262 @@ STUDIO_HTML = r"""<!DOCTYPE html>
     background: var(--bg-surface);
     border: 1px solid var(--border);
     border-radius: 12px;
-    padding: 14px 16px;
+    padding: 15px 17px;
     display: flex;
     flex-direction: column;
     gap: 10px;
+  }
+
+  .cc-card .cc-card {
+    background: var(--bg-elevated);
+  }
+
+  .cc-kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 4px;
+  }
+
+  .cc-kpi-cell {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .cc-kpi-k {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .cc-kpi-v {
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--text);
+    letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 780px) {
+    .cc-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  .latency-outlier {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: #FCA5A5;
+    background: rgba(239, 68, 68, 0.14);
+    border: 1px solid rgba(239, 68, 68, 0.42);
+  }
+
+  .route-graph {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .route-node {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 6px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--text-soft);
+  }
+  .route-node.active {
+    border-color: rgba(248, 250, 252, 0.45);
+    color: #F8FAFC;
+    font-weight: 700;
+  }
+  .route-arrow {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--muted);
+    user-select: none;
+  }
+
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    border: 1px solid var(--border);
+  }
+  .status-complete { color: #CBD5E1; background: rgba(148, 163, 184, 0.10); border-color: rgba(148, 163, 184, 0.28); }
+  .status-running  { color: #93C5FD; background: rgba(59, 130, 246, 0.14); border-color: rgba(59, 130, 246, 0.42); }
+  .status-failed   { color: #FCA5A5; background: rgba(239, 68, 68, 0.16); border-color: rgba(239, 68, 68, 0.48); }
+  .status-approval { color: #F8FAFC; background: rgba(248, 250, 252, 0.16); border-color: rgba(248, 250, 252, 0.65); }
+
+  .ledger-row { cursor: pointer; transition: background 0.12s ease; }
+  .ledger-row:hover td { background: var(--bg-hover); }
+  .ledger-detail-row { display: none; }
+  .ledger-detail-row.open { display: table-row; }
+  .ledger-detail-box {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 10px 12px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 10px;
+    font-size: 11.5px;
+  }
+
+  .telem-gauges {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .telem-sparks {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+  @media (max-width: 900px) {
+    .telem-gauges { grid-template-columns: 1fr; }
+    .telem-sparks { grid-template-columns: 1fr; }
+  }
+  .telem-panel {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 11px 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+  .telem-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .telem-big-val {
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--text);
+  }
+  .telem-gauge-track {
+    width: 100%;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }
+  .telem-gauge-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #38BDF8, #818CF8);
+    transition: width 0.25s ease;
+  }
+  .telem-gauge-fill.warn { background: linear-gradient(90deg, #F59E0B, #EF4444); }
+  .telem-svg-box {
+    width: 100%;
+    height: 58px;
+    border-radius: 6px;
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: 4px 6px;
+  }
+  .telem-svg-box canvas { width: 100%; height: 100%; display: block; }
+  .telem-hist-wrap {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
+    align-items: end;
+  }
+  .telem-hist-col {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 2px;
+    min-width: 0;
+  }
+  .telem-hist-bar {
+    width: 100%;
+    min-height: 3px;
+    border-radius: 3px 3px 0 0;
+    background: #38BDF8;
+    transition: height 0.2s ease;
+  }
+  .telem-hist-bar.warn { background: #F87171; }
+  .telem-hist-lbl {
+    font-family: var(--font-mono);
+    font-size: 8.5px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .ledger-artifact-block {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
+  }
+  .ledger-artifact-pre {
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: 7px;
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-soft);
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 180px;
+    overflow-y: auto;
+  }
+  .ledger-artifact-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  .ops-dispatch-bar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
   }
 
   .cc-card-head {
@@ -963,20 +1222,30 @@ STUDIO_HTML = r"""<!DOCTYPE html>
 
   #target-selector {
     height: 32px;
-    max-width: 340px;
+    max-width: min(320px, 38vw);
     border-radius: 8px;
     border: 1px solid var(--border);
     background: var(--bg-surface);
     color: var(--text);
-    padding: 0 10px;
+    padding: 0 26px 0 10px;
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: 11.5px;
+    line-height: 30px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     outline: none;
     cursor: pointer;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  #target-selector:hover {
+    border-color: var(--border-strong);
   }
 
   #target-selector:focus {
     border-color: var(--border-accent);
+    box-shadow: 0 0 0 2px var(--accent-dim);
   }
 
   .cmd-trigger {
@@ -1031,6 +1300,11 @@ STUDIO_HTML = r"""<!DOCTYPE html>
     white-space: nowrap;
     cursor: pointer;
     transition: all 0.14s ease;
+  }
+
+  .theme-btn:hover {
+    color: var(--text);
+    background: var(--bg-hover);
   }
 
   .theme-btn.active {
@@ -1166,7 +1440,7 @@ STUDIO_HTML = r"""<!DOCTYPE html>
   }
 
   .empty-state {
-    margin: 56px auto 24px;
+    margin: 32px auto 16px;
     max-width: 640px;
     width: 100%;
     text-align: left;
@@ -1177,40 +1451,40 @@ STUDIO_HTML = r"""<!DOCTYPE html>
     align-items: center;
     gap: 8px;
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: 10.5px;
     color: var(--accent);
     background: var(--accent-dim);
     border: 1px solid var(--border-accent);
-    padding: 4px 10px;
+    padding: 3px 10px;
     border-radius: 999px;
-    margin-bottom: 14px;
+    margin-bottom: 10px;
   }
 
   .empty-title {
-    margin: 0 0 8px;
+    margin: 0 0 6px;
     font-family: var(--font-display);
-    font-size: 28px;
+    font-size: 24px;
     font-weight: 800;
     letter-spacing: -0.03em;
     color: var(--text);
   }
 
   .empty-sub {
-    margin: 0 0 18px;
+    margin: 0 0 14px;
     color: var(--muted);
-    font-size: 14px;
-    line-height: 1.55;
+    font-size: 13.5px;
+    line-height: 1.5;
   }
 
   .frank-hero {
-    margin: 0 0 18px;
-    padding: 15px 16px;
-    border-radius: 12px;
-    border: 1px solid var(--border-strong);
+    margin: 0 0 14px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
     background: var(--bg-surface);
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 8px;
     transition: border-color 0.2s ease, box-shadow 0.2s ease;
   }
 
@@ -1327,6 +1601,7 @@ STUDIO_HTML = r"""<!DOCTYPE html>
     flex-direction: column;
     gap: 8px;
     animation: msgIn 0.18s ease-out;
+    position: relative;
   }
 
   @keyframes msgIn {
@@ -1336,18 +1611,24 @@ STUDIO_HTML = r"""<!DOCTYPE html>
 
   .msg.user {
     align-self: flex-end;
-    max-width: 82%;
+    max-width: min(78%, 640px);
+    min-width: 180px;
     background: var(--user-bg);
     border: 1px solid var(--border-strong);
-    border-radius: 12px 12px 3px 12px;
-    padding: 12px 16px;
+    border-radius: 14px 14px 3px 14px;
+    padding: 11px 15px 12px;
     color: var(--text);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
   }
 
   .msg.assistant {
     align-self: stretch;
-    padding: 2px 0 4px 16px;
-    border-left: 2px solid var(--border-accent);
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--border-accent);
+    border-radius: 12px;
+    padding: 13px 18px 15px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14);
   }
 
   .msg-head {
@@ -1355,6 +1636,40 @@ STUDIO_HTML = r"""<!DOCTYPE html>
     align-items: center;
     justify-content: space-between;
     gap: 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    margin-bottom: 2px;
+  }
+
+  [data-theme="light"] .msg-head {
+    border-bottom-color: rgba(15, 23, 42, 0.07);
+  }
+
+  .msg-time {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .msg-files-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+  }
+
+  .sent-file-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border-accent);
+    background: var(--accent-dim);
+    color: var(--text);
   }
 
   .meta-tag {
@@ -1772,8 +2087,11 @@ STUDIO_HTML = r"""<!DOCTYPE html>
   }
 
   .tool-pill:hover {
-    border-color: var(--border-strong);
+    border-color: var(--border-accent);
+    background: var(--accent-dim);
     color: var(--text);
+    transform: translateY(-1px);
+    box-shadow: 0 2px 10px rgba(56, 189, 248, 0.18);
   }
 
   .tool-pill.arena-active {
@@ -1783,8 +2101,8 @@ STUDIO_HTML = r"""<!DOCTYPE html>
   }
 
   .btn-send {
-    height: 32px;
-    padding: 0 16px;
+    height: 34px;
+    padding: 0 18px;
     border-radius: 8px;
     border: 1px solid var(--border-accent);
     background: var(--accent);
@@ -1792,8 +2110,9 @@ STUDIO_HTML = r"""<!DOCTYPE html>
     font-family: var(--font-sans);
     font-size: 12.5px;
     font-weight: 700;
+    letter-spacing: 0.01em;
     cursor: pointer;
-    transition: filter 0.15s ease;
+    transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, background 0.18s ease, border-color 0.18s ease, color 0.18s ease, filter 0.15s ease;
   }
 
   [data-theme="light"] .vram-track,
@@ -1826,7 +2145,18 @@ STUDIO_HTML = r"""<!DOCTYPE html>
     box-shadow: 0 0 22px rgba(192, 132, 252, 0.42);
   }
 
-  .btn-send:hover { filter: brightness(1.08); }
+  .btn-send:hover:not(:disabled),
+  .btn-send:focus-visible:not(:disabled) {
+    background: linear-gradient(135deg, #38bdf8 0%, #818cf8 55%, #c084fc 100%) !important;
+    color: #030712 !important;
+    border-color: #7dd3fc !important;
+    transform: translateY(-2px) scale(1.03);
+    box-shadow: 0 0 24px rgba(56, 189, 248, 0.72), 0 6px 18px rgba(0, 0, 0, 0.38) !important;
+    filter: brightness(1.06);
+  }
+  .btn-send:active:not(:disabled) {
+    transform: translateY(0) scale(0.99);
+  }
   .btn-send:disabled { opacity: 0.45; cursor: not-allowed; }
 
   .btn-stop {
@@ -1920,23 +2250,135 @@ STUDIO_HTML = r"""<!DOCTYPE html>
     border-radius: 4px;
   }
 
-  /* Toast */
+  /* Carbon Vault — Sovereign Capsules, Merkle Timeline & Zero-Trust Verifier */
+  .cv-split-grid {
+    display: grid;
+    grid-template-columns: 1.05fr 1fr;
+    gap: 14px;
+    align-items: start;
+  }
+  @media (max-width: 1120px) {
+    .cv-split-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+  .cv-chk-chain {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .cv-chk-step {
+    padding: 9px 11px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--code-bg);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+  }
+  .cv-chk-step.gate-step {
+    border-color: var(--border-accent);
+    background: var(--accent-dim);
+  }
+  .cv-hash-line {
+    font-size: 10px;
+    color: var(--muted);
+    word-break: break-all;
+  }
+  .cv-check-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 7px 10px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--bg-surface);
+    font-family: var(--font-mono);
+    font-size: 11px;
+  }
+  .cv-check-pass {
+    color: var(--text);
+    border-color: var(--border-strong);
+  }
+  .cv-check-fail {
+    color: var(--red);
+    border-color: var(--red);
+    background: rgba(255, 42, 95, 0.08);
+  }
+  .cv-json-editor {
+    width: 100%;
+    min-height: 190px;
+    max-height: 300px;
+    resize: vertical;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--code-bg);
+    color: var(--text-soft);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 1.45;
+    outline: none;
+  }
+  .cv-json-editor:focus {
+    border-color: var(--border-accent);
+    color: var(--text);
+  }
+  .thread-gate-card {
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border-accent);
+    background: var(--bg-elevated);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 12.5px;
+  }
+  .tool-pill.gate-armed {
+    border-color: var(--border-accent);
+    background: var(--bg-active);
+    color: var(--text);
+    font-weight: 700;
+  }
+
+  /* Toast / Send & Receive Notifications */
   #toast {
     position: fixed;
-    bottom: 24px;
+    top: 64px;
     right: 24px;
-    z-index: 120;
-    padding: 9px 14px;
-    border-radius: 8px;
+    z-index: 140;
+    padding: 10px 15px;
+    border-radius: 10px;
     border: 1px solid var(--border-strong);
     background: var(--bg-elevated);
     color: var(--text);
     font-size: 12.5px;
-    box-shadow: var(--shadow-lg);
+    font-weight: 600;
+    box-shadow: var(--shadow-lg), 0 0 20px rgba(56, 189, 248, 0.18);
     opacity: 0;
     pointer-events: none;
-    transform: translateY(8px);
-    transition: opacity 0.18s ease, transform 0.18s ease;
+    transform: translateY(-8px);
+    transition: opacity 0.18s ease, transform 0.18s ease, border-color 0.18s ease;
+    max-width: min(420px, 88vw);
+  }
+
+  #toast.toast-send {
+    border-color: var(--amber);
+    box-shadow: var(--shadow-lg), 0 0 18px rgba(251, 191, 36, 0.25);
+  }
+
+  #toast.toast-recv {
+    border-color: var(--green);
+    box-shadow: var(--shadow-lg), 0 0 20px rgba(52, 211, 153, 0.28);
+  }
+
+  #toast.toast-err {
+    border-color: var(--red);
+    box-shadow: var(--shadow-lg), 0 0 20px rgba(248, 113, 113, 0.28);
   }
 
   #toast.show {
@@ -1975,13 +2417,12 @@ STUDIO_HTML = r"""<!DOCTYPE html>
       <div class="brand-lockup">
         <span class="brand-title">Jupiter Studio</span>
       </div>
-      <span class="brand-ver">v2.2.1</span>
+      <span class="brand-ver">v2.3.0</span>
     </div>
 
     <div class="rail-actions">
       <button class="btn-new-session" id="btn-new-session" onclick="newSession()">
         <span>+ New Chat</span>
-        <span class="kbd-hint">Ctrl+K</span>
       </button>
 
       <div class="rail-tabs" role="tablist">
@@ -1998,8 +2439,17 @@ STUDIO_HTML = r"""<!DOCTYPE html>
       </div>
     </div>
 
-    <!-- Pane 2: Workspace & Copilot Bundle -->
+    <!-- Pane 2: Sent Files Archive & Workspace Files -->
     <div class="rail-pane" id="pane-workspace">
+      <div class="ws-toolbar" id="sent-files-panel" style="border-bottom:1px solid var(--border); padding-bottom:8px;">
+        <div class="ws-header-row">
+          <span style="font-weight:700; color:var(--text);">Sent in Chats</span>
+          <span class="branch-pill" id="sent-files-count">0 saved</span>
+        </div>
+        <div id="sent-files-archive" style="max-height:110px; overflow-y:auto; display:flex; flex-direction:column; gap:4px; font-size:11px; color:var(--muted);">
+          <div>No files sent in chats yet.</div>
+        </div>
+      </div>
       <div class="ws-toolbar">
         <div class="ws-header-row">
           <span id="ws-file-count">0 files</span>
@@ -2098,7 +2548,7 @@ STUDIO_HTML = r"""<!DOCTYPE html>
             <optgroup label="Jupiter Studio Built-In Helper (0 MB VRAM)" id="opt-studio">
               <option value="studio:frank">Frank-v1 (Built-In EWC Helper Neural Net · Always Offline-Ready)</option>
             </optgroup>
-            <optgroup label="AMD Token Lab Cloud (Zero VRAM)" id="opt-tokenlab">
+            <optgroup label="AMD Token Lab Cloud (Zero VRAM · Free Grant)" id="opt-tokenlab">
               <option value="cloud:Gemma-4-31B-IT">Gemma-4-31B-IT (Large Design Docs &amp; Vision)</option>
               <option value="cloud:Qwen3.8-27B">Qwen3.8-27B (Code &amp; Surgical Diffs)</option>
               <option value="cloud:DeepSeek-V4.1-Flash">DeepSeek-V4.1-Flash (Architecture Reviews &amp; Logs)</option>
@@ -2106,73 +2556,105 @@ STUDIO_HTML = r"""<!DOCTYPE html>
               <option value="cloud:MiniCPM-V-4.7-35B-A3B">MiniCPM-V-4.7-35B-A3B (Multimodal MoE · Token Lab)</option>
               <option value="cloud:MiniCPM-V-4.7-1B">MiniCPM-V-4.7-1B (Edge Vision 1B · Token Lab)</option>
             </optgroup>
-            <optgroup label="OpenAI Cloud (OPENAI_API_KEY)" id="opt-openai">
-              <option value="openai:gpt-4o-mini">gpt-4o-mini (OpenAI Fast &amp; Low Cost)</option>
-              <option value="openai:gpt-4o">gpt-4o (OpenAI Flagship &amp; Vision)</option>
+            <optgroup label="Groq Cloud (Free Tier LPU · Ultra-Fast)" id="opt-groq">
+              <option value="groq:llama-3.3-70b-versatile">Llama-3.3-70B-Versatile (Groq Fast Coding)</option>
+              <option value="groq:qwen/qwen3-32b">Qwen3-32B (Groq Reasoning)</option>
+              <option value="groq:qwen/qwen3.8-27b">Qwen3.8-27B (Groq Agents &amp; Code)</option>
+              <option value="groq:openai/gpt-oss-120b">GPT-OSS-120B (Open-Weight 120B on Groq LPU)</option>
+              <option value="groq:openai/gpt-oss-20b">GPT-OSS-20B (Open-Weight 20B Fast LPU)</option>
+              <option value="groq:meta-llama/llama-4-maverick-17b-128e-instruct">Llama-4-Maverick-17B-128E (Multimodal MoE)</option>
+              <option value="groq:meta-llama/llama-4-scout-17b-16e-instruct">Llama-4-Scout-17B-16E (Fast Vision &amp; Code)</option>
+              <option value="groq:deepseek-r1-distill-llama-70b">DeepSeek-R1-Distill-Llama-70B (Groq Reasoning)</option>
+              <option value="groq:gemma2-9b-it">Gemma-2-9B-IT (Groq Compact)</option>
+              <option value="groq:llama-3.1-8b-instant">Llama-3.1-8B-Instant (Groq Background)</option>
             </optgroup>
-            <optgroup label="Google Gemini API (GEMINI_API_KEY)" id="opt-gemini">
+            <optgroup label="NVIDIA NIM Free Developer Cloud" id="opt-nvidia">
+              <option value="nv:deepseek-ai/deepseek-r1">DeepSeek-R1 671B (NVIDIA NIM Free Tier)</option>
+              <option value="nv:deepseek-ai/deepseek-v3">DeepSeek-V3 685B MoE (NVIDIA NIM Free Tier)</option>
+              <option value="nv:meta/llama-3.1-405b-instruct">Llama-3.1-405B-Instruct (NVIDIA NIM Flagship)</option>
+              <option value="nv:meta/llama-3.3-70b-instruct">Llama-3.3-70B-Instruct (NVIDIA NIM)</option>
+              <option value="nv:nvidia/llama-3.1-nemotron-ultra-253b-v1">Nemotron-Ultra-253B (NVIDIA NIM Reasoning)</option>
+              <option value="nv:nvidia/llama-3.3-nemotron-super-49b-v1">Nemotron-Super-49B (NVIDIA NIM)</option>
+              <option value="nv:qwen/qwen2.5-coder-32b-instruct">Qwen-2.5-Coder-32B (NVIDIA NIM Code)</option>
+              <option value="nv:qwen/qwen2.5-72b-instruct">Qwen-2.5-72B-Instruct (NVIDIA NIM)</option>
+              <option value="nv:qwen/qwen-3-235b-a22b">Qwen3-235B-A22B MoE (NVIDIA NIM)</option>
+              <option value="nv:mistralai/mistral-large-2-instruct">Mistral-Large-2-Instruct (via NVIDIA NIM Free)</option>
+              <option value="nv:mistralai/codestral-22b-instruct-v0.1">Codestral-22B (via NVIDIA NIM Free)</option>
+              <option value="nv:google/gemma-3-27b-it">Gemma-3-27B-IT (via NVIDIA NIM Free)</option>
+              <option value="nv:microsoft/phi-4-multimodal-instruct">Phi-4-Multimodal-Instruct (NVIDIA NIM)</option>
+              <option value="nv:qwen/qwen2.5-7b-instruct">Qwen-2.5-7B (NVIDIA NIM Fast)</option>
+            </optgroup>
+            <optgroup label="Google Gemini Free Tier API (GEMINI_API_KEY)" id="opt-gemini">
               <option value="gemini:gemini-4-argon">Gemini 4 Argon (Flagship Reasoning · 1M Context)</option>
               <option value="gemini:gemini-3.8-flash">Gemini 3.8 Flash (Fast Coding &amp; Agents)</option>
               <option value="gemini:gemini-3.6-flash">Gemini 3.6 Flash (Balanced Multimodal)</option>
-              <option value="gemini:gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (High-Throughput &amp; Low Cost)</option>
+              <option value="gemini:gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (High-Throughput &amp; Free Tier)</option>
               <option value="gemini:gemma-4-31b-it">Gemma 4 31B IT (Open Model · Gemini API)</option>
+              <option value="gemini:gemma-3-27b-it">Gemma 3 27B IT (Open Model · Gemini API)</option>
+              <option value="gemini:gemma-3-12b-it">Gemma 3 12B IT (Open Model · Gemini API)</option>
             </optgroup>
-            <optgroup label="Groq Cloud (Fast Coding LPU)" id="opt-groq">
-              <option value="groq:llama-3.3-70b-versatile">Llama-3.3-70B-Versatile (Groq Fast Coding)</option>
-              <option value="groq:qwen/qwen3-32b">Qwen3-32B (Groq Reasoning)</option>
-              <option value="groq:llama-3.1-8b-instant">Llama-3.1-8B-Instant (Groq Background)</option>
+            <optgroup label="OpenRouter Free Models ($0.00 :free Tier)" id="opt-openrouter">
+              <option value="openrouter:deepseek/deepseek-r1:free">DeepSeek-R1 671B (:free OpenRouter)</option>
+              <option value="openrouter:deepseek/deepseek-chat-v3-0324:free">DeepSeek-V3 Chat (:free OpenRouter)</option>
+              <option value="openrouter:qwen/qwen3-235b-a22b:free">Qwen3-235B-A22B MoE (:free OpenRouter)</option>
+              <option value="openrouter:qwen/qwen-2.5-coder-32b-instruct:free">Qwen-2.5-Coder-32B (:free OpenRouter)</option>
+              <option value="openrouter:meta-llama/llama-3.3-70b-instruct:free">Llama-3.3-70B-Instruct (:free OpenRouter)</option>
+              <option value="openrouter:meta-llama/llama-4-maverick:free">Llama-4-Maverick (:free OpenRouter)</option>
+              <option value="openrouter:google/gemma-3-27b-it:free">Gemma-3-27B-IT (:free OpenRouter)</option>
+              <option value="openrouter:mistralai/mistral-small-3.1-24b-instruct:free">Mistral-Small-3.1-24B (:free OpenRouter)</option>
+              <option value="openrouter:nvidia/llama-3.1-nemotron-ultra-253b-v1:free">Nemotron-Ultra-253B (:free OpenRouter)</option>
             </optgroup>
-            <optgroup label="OpenRouter Cloud (Multi-Model Gateway)" id="opt-openrouter">
-              <option value="openrouter:deepseek/deepseek-chat">DeepSeek-V4/Chat (OpenRouter Architecture)</option>
-              <option value="openrouter:google/gemma-3-27b-it">Gemma-3-27B-IT (OpenRouter Design Docs)</option>
-              <option value="openrouter:qwen/qwen-2.5-coder-32b-instruct">Qwen-2.5-Coder-32B (OpenRouter Code)</option>
-            </optgroup>
-            <optgroup label="Cerebras Cloud (Wafer-Scale Fast Inference)" id="opt-cerebras">
-              <option value="cerebras:llama-3.3-70b">Llama-3.3-70B (Cerebras Cloud)</option>
-              <option value="cerebras:qwen-3-32b">Qwen-3-32B (Cerebras Cloud)</option>
+            <optgroup label="Cerebras Free Tier (Wafer-Scale Fast Inference)" id="opt-cerebras">
+              <option value="cerebras:llama-3.3-70b">Llama-3.3-70B (Cerebras Free Tier)</option>
+              <option value="cerebras:qwen-3-32b">Qwen-3-32B (Cerebras Free Tier)</option>
+              <option value="cerebras:deepseek-r1-distill-llama-70b">DeepSeek-R1-Distill-70B (Cerebras Free Tier)</option>
               <option value="cerebras:llama3.1-8b">Llama-3.1-8B (Cerebras Background)</option>
             </optgroup>
-            <optgroup label="NVIDIA NIM / Brev Cloud" id="opt-nvidia">
-              <option value="nv:qwen/qwen2.5-coder-32b-instruct">Qwen-2.5-Coder-32B (NVIDIA NIM)</option>
-              <option value="nv:meta/llama-3.3-70b-instruct">Llama-3.3-70B (NVIDIA NIM)</option>
-              <option value="nv:qwen/qwen2.5-7b-instruct">Qwen-2.5-7B (NVIDIA NIM)</option>
+            <optgroup label="Mistral Cloud (EU · Code &amp; Vision)" id="opt-mistral">
+              <option value="mistral:codestral-latest">Codestral (Mistral Code · 256K)</option>
+              <option value="mistral:mistral-medium-latest">Mistral Medium (Balanced · Vision · 262K)</option>
+              <option value="mistral:mistral-small-latest">Mistral Small (Fast · Vision)</option>
+              <option value="mistral:ministral-8b-latest">Ministral 8B (Lightweight · Vision)</option>
+              <option value="mistral:open-mistral-nemo">Mistral Nemo 12B (Open Weight)</option>
+            </optgroup>
+            <optgroup label="OpenAI Cloud (OPENAI_API_KEY)" id="opt-openai">
+              <option value="openai:gpt-4o-mini">gpt-4o-mini (OpenAI Fast &amp; Low Cost)</option>
+              <option value="openai:gpt-4o">gpt-4o (OpenAI Flagship &amp; Vision)</option>
             </optgroup>
             <optgroup label="DigitalOcean Serverless (AMD MI300X)" id="opt-digitalocean">
               <option value="do:Qwen/Qwen2.5-Coder-32B-Instruct">Qwen-2.5-Coder-32B (MI300X)</option>
               <option value="do:meta-llama/Llama-3.3-70B-Instruct">Llama-3.3-70B (MI300X)</option>
             </optgroup>
-            <optgroup label="Hugging Face Cloud (Zero Download / HF_TOKEN)" id="opt-hf">
-              <option value="hf:Qwen/Qwen3.8-27B">Qwen3.8-27B Multimodal (HF Router)</option>
-              <option value="hf:Qwen/Qwen2.5-72B-Instruct">Qwen2.5-72B-Instruct (HF Router)</option>
-              <option value="hf:meta-llama/Llama-3.3-70B-Instruct">Llama-3.3-70B-Instruct (HF Router)</option>
-              <option value="hf:deepseek-ai/DeepSeek-R1">DeepSeek-R1 (HF Router)</option>
-              <option value="hf:Qwen/Qwen2.5-Coder-32B-Instruct">Qwen2.5-Coder-32B-Instruct (HF Router)</option>
-            </optgroup>
-            <optgroup label="AMD Lemonade Server (Local GGUF / NPU)" id="opt-lemonade">
+            <optgroup label="AMD Lemonade Server (100% Free Local GGUF / NPU)" id="opt-lemonade">
               <option value="lemonade:Qwen3-4B-Instruct-2507-GGUF">Qwen3-4B-Instruct-2507-GGUF (Lemonade Local · 2.5 GB)</option>
               <option value="lemonade:Gemma-4-E2B-it-GGUF">Gemma-4-E2B-it-GGUF (Lemonade Vision · 4.1 GB)</option>
               <option value="lemonade:Llama-3.2-3B-Instruct-GGUF">Llama-3.2-3B-Instruct-GGUF (Lemonade Fast · 2.1 GB)</option>
             </optgroup>
-            <optgroup label="DGX Spark / GB10 &amp; 32GB+ Unified Local" id="opt-spark">
+            <optgroup label="DGX Spark / GB10 &amp; 32GB+ Unified Local ($0)" id="opt-spark">
               <option value="ollama:inkling-2-mini">inkling-2-mini (Thinking Machines 26B Looped MoE · 1M Ctx)</option>
               <option value="vllm:Qwen/Qwen3.8-Flash-Next">Qwen3.8-Flash-Next (Local vLLM :8000)</option>
               <option value="vllm:deepseek-ai/DeepSeek-V4.1-Flash">DeepSeek-V4.1-Flash (Local vLLM :8000)</option>
               <option value="flare:Qwen3.8-Flash-Next">Qwen3.8-Flash-Next (NVIDIA Flare :8080)</option>
               <option value="flare:DeepSeek-V4.1-Flash">DeepSeek-V4.1-Flash (NVIDIA Flare :8080)</option>
             </optgroup>
-            <optgroup label="Local Models (100% Free / Ollama)" id="opt-ollama">
-              <option value="ollama:qwen2.5-coder:7b">qwen2.5-coder:7b (Local Accuracy)</option>
-              <option value="ollama:qwen2.5-coder:1.5b">qwen2.5-coder:1.5b (Ultra-Fast)</option>
-              <option value="ollama:deepseek-r1:7b">deepseek-r1:7b (Reasoning)</option>
-              <option value="ollama:deepseek-r1:8b">deepseek-r1:8b (Deep Thinking)</option>
-              <option value="ollama:gemma4:26b">gemma4:26b (Gemma 4 Multimodal Local)</option>
-              <option value="ollama:frank:latest">frank:latest (Modelfile.frank · Local Ollama)</option>
-              <option value="ollama:bonsai-2:27b">bonsai-2:27b (PrismML Ternary 27B · Low VRAM)</option>
+            <optgroup label="Local Models (100% Free Offline / Ollama RTX 3070)" id="opt-ollama">
+              <option value="ollama:qwen3:8b">qwen3:8b (Qwen 3 8B · Best 8GB VRAM All-Rounder)</option>
+              <option value="ollama:qwen2.5-coder:7b">qwen2.5-coder:7b (Local Coding Accuracy)</option>
+              <option value="ollama:qwen2.5-coder:1.5b">qwen2.5-coder:1.5b (Ultra-Fast CPU/GPU)</option>
+              <option value="ollama:deepseek-r1:8b">deepseek-r1:8b (DeepSeek R1 8B Reasoning)</option>
+              <option value="ollama:deepseek-r1:7b">deepseek-r1:7b (DeepSeek R1 7B Reasoning)</option>
+              <option value="ollama:llama3.1:8b">llama3.1:8b (Meta Llama 3.1 8B Instruct)</option>
               <option value="ollama:gemma4:12b">gemma4:12b (Gemma 4 12B · Ollama)</option>
+              <option value="ollama:gemma4:26b">gemma4:26b (Gemma 4 Multimodal Local)</option>
+              <option value="ollama:gemma3:12b">gemma3:12b (Gemma 3 12B Vision)</option>
+              <option value="ollama:gemma3:4b">gemma3:4b (Gemma 3 4B Fast Vision)</option>
+              <option value="ollama:mistral:7b">mistral:7b (Mistral 7B Instruct Local)</option>
+              <option value="ollama:phi4:14b">phi4:14b (Microsoft Phi-4 14B Reasoning)</option>
+              <option value="ollama:minicpm-v:8b">minicpm-v:8b (MiniCPM-V 8B Local Vision &amp; OCR)</option>
+              <option value="ollama:llava:7b">llava:7b (LLaVA 7B Multimodal Vision)</option>
+              <option value="ollama:bonsai-2:27b">bonsai-2:27b (PrismML Ternary 27B · Low VRAM)</option>
               <option value="ollama:raon-1-nano">raon-1-nano (Game-Loop 1.5B / 256K)</option>
-              <option value="ollama:hf.co/unsloth/gemma-4-E2B-it-GGUF">hf.co/unsloth/gemma-4-E2B-it-GGUF (HF Local Vision · $0)</option>
-              <option value="ollama:hf.co/unsloth/Qwen3.5-4B-GGUF">hf.co/unsloth/Qwen3.5-4B-GGUF (HF Local 4B · $0)</option>
-              <option value="ollama:hf.co/prism-ml/Bonsai-4B-gguf">hf.co/prism-ml/Bonsai-4B-gguf (HF Ternary 4B · $0)</option>
+              <option value="ollama:frank:latest">frank:latest (Modelfile.frank · Local Ollama)</option>
             </optgroup>
           </select>
         </div>
@@ -2181,8 +2663,10 @@ STUDIO_HTML = r"""<!DOCTYPE html>
       <div class="topbar-right">
         <div class="theme-switch" role="group" aria-label="Console Stage">
           <button class="theme-btn active" id="stage-btn-ops" onclick="switchStageView('ops')">Operations</button>
+          <button class="theme-btn" id="stage-btn-vault" onclick="switchStageView('vault')">Carbon Vault</button>
+          <button class="theme-btn" id="stage-btn-wayback" onclick="switchStageView('wayback')">Wayback</button>
           <button class="theme-btn" id="stage-btn-video" onclick="switchStageView('video')">Cloud Video</button>
-          <button class="theme-btn" id="stage-btn-hf" onclick="switchStageView('hf')">HF Models</button>
+          <button class="theme-btn" id="stage-btn-hf" onclick="switchStageView('hf')" style="display:none;">HF Models</button>
           <button class="theme-btn" id="stage-btn-cc" onclick="switchStageView('control')">Control Centre</button>
         </div>
         <div class="settings-wrap">
@@ -2202,6 +2686,10 @@ STUDIO_HTML = r"""<!DOCTYPE html>
                 <button class="settings-tool-btn" onclick="toggleSettingsMenu(false); openCommandPalette();">
                   <span>Command Palette</span>
                   <span class="kbd-hint">Ctrl+K</span>
+                </button>
+                <button class="settings-tool-btn" onclick="toggleSettingsMenu(false); switchStageView('vault');">
+                  <span>Carbon Vault &amp; Zero-Trust Verifier</span>
+                  <span class="kbd-hint">.jproof</span>
                 </button>
                 <button class="settings-tool-btn" id="btn-run-guide" onclick="toggleSettingsMenu(false); toggleModelRunHelper();">
                   <span>Model Run Guide</span>
@@ -2240,10 +2728,11 @@ STUDIO_HTML = r"""<!DOCTYPE html>
     </div>
 
     <section class="cc-wrap" id="control-centre-stage">
-      <div class="cc-card">
+      <!-- TIER 1: Hero Health, Active Engine, Spend & Latency Strip -->
+      <div class="cc-card" style="background:var(--bg-rail); border-color:var(--border-strong);">
         <div class="cc-card-head">
           <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-            <span class="cc-title">Personal Intelligence Control Centre</span>
+            <span class="cc-title" style="font-size:13px; color:var(--text);">Personal Intelligence Control Centre</span>
             <span class="branch-pill" id="cc-health-badge">Probing...</span>
             <span class="branch-pill" id="cc-ledger-badge">Ledger Unverified</span>
           </div>
@@ -2252,8 +2741,119 @@ STUDIO_HTML = r"""<!DOCTYPE html>
             <button class="btn-mini" onclick="loadControlCentre()">Refresh</button>
           </div>
         </div>
+        <div class="cc-kpi-strip">
+          <div class="cc-kpi-cell">
+            <span class="cc-kpi-k">System Health</span>
+            <span class="cc-kpi-v" id="cc-kpi-health">--</span>
+          </div>
+          <div class="cc-kpi-cell">
+            <span class="cc-kpi-k">Operations Logged</span>
+            <span class="cc-kpi-v" id="cc-kpi-ops">0</span>
+          </div>
+          <div class="cc-kpi-cell">
+            <span class="cc-kpi-k">Providers Online</span>
+            <span class="cc-kpi-v" id="cc-kpi-providers">0 / 0 ready</span>
+          </div>
+          <div class="cc-kpi-cell">
+            <span class="cc-kpi-k">Active Router</span>
+            <span class="cc-kpi-v" id="cc-kpi-model" style="font-size:15px;">auto:d3</span>
+          </div>
+          <div class="cc-kpi-cell">
+            <span class="cc-kpi-k">Cloud Spend Guard</span>
+            <span class="cc-kpi-v">$0.00</span>
+          </div>
+          <div class="cc-kpi-cell">
+            <span class="cc-kpi-k">CPU Gate Latency</span>
+            <span class="cc-kpi-v" id="cc-kpi-latency">0.3 ms</span>
+          </div>
+        </div>
       </div>
 
+      <!-- TIER 1B: Live Hardware Telemetry, Gauges & Sparklines -->
+      <div class="cc-card" id="cc-live-telemetry-card">
+        <div class="cc-card-head">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span class="cc-title">Live Hardware Telemetry &amp; Sparklines</span>
+            <span class="branch-pill" id="telem-device-pill">Probing GPU...</span>
+            <span class="branch-pill" id="telem-live-pill">Sample: --</span>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn-mini active" id="btn-telem-poll" onclick="toggleTelemetryPolling()">Live Poll: ON</button>
+            <button class="btn-mini" onclick="loadLiveTelemetry(true)">Sample Now</button>
+          </div>
+        </div>
+        <div class="telem-gauges">
+          <div class="telem-panel" id="telem-vram-gauge">
+            <div class="telem-panel-head">
+              <span class="cc-kpi-k">GPU VRAM Allocation</span>
+              <span class="telem-big-val" id="telem-vram-pct">0%</span>
+            </div>
+            <div class="telem-gauge-track"><div class="telem-gauge-fill" id="telem-vram-bar"></div></div>
+            <div style="font-family:var(--font-mono); font-size:11px; color:var(--text-soft);" id="telem-vram-sub">0 / 0 MB · Free: 0 MB</div>
+          </div>
+          <div class="telem-panel" id="telem-load-gauge">
+            <div class="telem-panel-head">
+              <span class="cc-kpi-k">GPU Compute Load &amp; Thermals</span>
+              <span class="telem-big-val" id="telem-load-pct">0%</span>
+            </div>
+            <div class="telem-gauge-track"><div class="telem-gauge-fill" id="telem-load-bar"></div></div>
+            <div style="font-family:var(--font-mono); font-size:11px; color:var(--text-soft);" id="telem-load-sub">Temp: -- °C · Power: -- W · Host RAM: --%</div>
+          </div>
+        </div>
+        <div class="telem-sparks">
+          <div class="telem-panel">
+            <div class="telem-panel-head">
+              <span class="cc-kpi-k">VRAM &amp; Load History</span>
+              <span style="font-family:var(--font-mono); font-size:10.5px; color:var(--muted);" id="telem-gpu-spark-meta">0 samples</span>
+            </div>
+            <div class="telem-svg-box" id="telem-spark-gpu"></div>
+          </div>
+          <div class="telem-panel">
+            <div class="telem-panel-head">
+              <span class="cc-kpi-k">Token Throughput (tok/s)</span>
+              <span style="font-family:var(--font-mono); font-size:10.5px; color:var(--muted);" id="telem-tps-meta">avg 0.0 · peak 0.0</span>
+            </div>
+            <div class="telem-svg-box" id="telem-spark-tps"></div>
+          </div>
+          <div class="telem-panel">
+            <div class="telem-panel-head">
+              <span class="cc-kpi-k">Latency Distribution</span>
+              <span style="font-family:var(--font-mono); font-size:10.5px; color:var(--muted);" id="telem-lat-percentiles">p50 -- · p95 -- · p99 --</span>
+            </div>
+            <div class="telem-svg-box" id="telem-spark-lat"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TIER 2: First-Class Universal Connector ("You don't migrate. You plug in.") -->
+      <div class="cc-card" id="cc-universal-connector" style="border-color:var(--border-accent);">
+        <div class="cc-card-head">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span class="cc-title">Connect Your Tools (10-Second Universal Connector)</span>
+            <span class="branch-pill">ACP stdio + Registry</span>
+            <span class="branch-pill">OpenAI /v1</span>
+            <span class="branch-pill">Embeddings /v1/embeddings</span>
+            <span class="branch-pill">Anthropic /v1/messages</span>
+            <span class="branch-pill">MCP stdio</span>
+          </div>
+          <button class="btn-mini" onclick="copyConnectorSnippet()">Copy Config</button>
+        </div>
+        <div style="font-size:12px; color:var(--text-soft);">
+          You don't migrate — you plug in. Connect Zed (ACP), JetBrains IDEs (ACP), Cursor, Claude, Open WebUI, Continue, or Python in 10 seconds at $0.00.
+        </div>
+        <div id="cc-connector-tabs" style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn-mini active" data-conn="cursor" onclick="selectConnectorTab('cursor', this)">Cursor</button>
+          <button class="btn-mini" data-conn="zed_acp" onclick="selectConnectorTab('zed_acp', this)">Zed (ACP Native)</button>
+          <button class="btn-mini" data-conn="jetbrains_acp" onclick="selectConnectorTab('jetbrains_acp', this)">JetBrains IDEs (ACP)</button>
+          <button class="btn-mini" data-conn="claude" onclick="selectConnectorTab('claude', this)">Claude Code / Desktop</button>
+          <button class="btn-mini" data-conn="openwebui" onclick="selectConnectorTab('openwebui', this)">Open WebUI</button>
+          <button class="btn-mini" data-conn="continue" onclick="selectConnectorTab('continue', this)">Continue.dev (VS Code)</button>
+          <button class="btn-mini" data-conn="python" onclick="selectConnectorTab('python', this)">Python &amp; Jupyter</button>
+        </div>
+        <pre id="cc-connector-snippet" style="margin:0; padding:11px 13px; border-radius:8px; background:var(--code-bg); border:1px solid var(--border); font-family:var(--font-mono); font-size:11px; color:var(--text); overflow-x:auto; line-height:1.5;"></pre>
+      </div>
+
+      <!-- TIER 3: Providers, Circuit Breakers & 5-Tier Sovereign Hardware Fabric -->
       <div class="cc-grid">
         <div class="cc-card">
           <div class="cc-card-head">
@@ -2278,6 +2878,102 @@ STUDIO_HTML = r"""<!DOCTYPE html>
 
       <div class="cc-card">
         <div class="cc-card-head">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span class="cc-title">5-Tier Sovereign Hardware Fabric &amp; Boring Numbers</span>
+            <span class="branch-pill" id="fab-rss-pill">Process RAM: -- MB</span>
+            <span class="branch-pill" id="fab-vram-pill">Compute VRAM: 0.0 MB</span>
+            <span class="branch-pill" id="fab-sysram-pill">Host RAM Free: -- MB</span>
+            <span class="branch-pill" id="fab-wsl-pill">WSL2 Sidecar: Probing...</span>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn-mini" id="btn-wsl-pin4" onclick="pinWslSidecar(4)" title="Write processors=4 into .wslconfig with automatic .bak backup">Fence WSL2 (4 Cores)</button>
+            <button class="btn-mini" onclick="loadFabricTelemetry(true)">Probe Fabric</button>
+          </div>
+        </div>
+        <div id="fab-mux-note" style="font-size:11.5px; color:var(--text-soft);">Probing CPU threads, GPU accelerators, and storage tiers...</div>
+        <div style="overflow-x:auto;">
+          <table class="cc-table">
+            <thead>
+              <tr><th>Volume</th><th>Label / FS</th><th>Tier</th><th>Free / Total</th><th>Recommended Role</th></tr>
+            </thead>
+            <tbody id="fab-storage-body"></tbody>
+          </table>
+        </div>
+        <div id="fab-storage-recs" style="font-family:var(--font-mono); font-size:11px; color:var(--muted);"></div>
+      </div>
+
+      <!-- TIER 3B: AMD Developer Cloud (MI300X 192GB) Tunnel & Provisioning -->
+      <div class="cc-card" id="cc-devcloud-card">
+        <div class="cc-card-head">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span class="cc-title">AMD Developer Cloud · MI300X 192GB Tunnel (:8000)</span>
+            <span class="branch-pill" id="dc-tunnel-pill">Tunnel: Probing...</span>
+            <span class="branch-pill" id="dc-ssh-pill">SSH Key: Checking...</span>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn-mini" onclick="copyDevCloudPubkey()">Copy SSH Pubkey</button>
+            <button class="btn-mini" onclick="copyDevCloudCmd()">Copy Tunnel Cmd</button>
+            <button class="btn-mini" onclick="loadDevCloudStatus()">Re-Probe :8000</button>
+          </div>
+        </div>
+        <div style="font-family:var(--font-mono); font-size:11px; color:var(--text-soft);" id="dc-spec-line">
+          Spec: gpu-mi300x1-192gb-devcloud · Image: amddeveloperclou-rocm102 · Region: atl1
+        </div>
+        <div style="font-family:var(--font-mono); font-size:11px; color:var(--muted);" id="dc-models-line">
+          Run <code>./scripts/connect_amd_devcloud.sh &lt;DROPLET_IP&gt;</code> to forward MI300X vLLM (:8000) into Jupiter Studio.
+        </div>
+      </div>
+
+      <!-- TIER 4: Explorable Operations Run Ledger, Gateway & Plugin Packs -->
+
+      <div class="cc-grid">
+        <div class="cc-card">
+          <div class="cc-card-head">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span class="cc-title">Failover Gateway (/v1) &amp; Prompt Cache</span>
+              <span class="branch-pill" id="gw-cache-pill">Cache: 0 hits</span>
+              <span class="branch-pill" id="gw-tokens-pill">0 tok saved</span>
+            </div>
+            <button class="btn-mini" onclick="clearGatewayCache()">Clear Cache</button>
+          </div>
+          <div style="font-family:var(--font-mono); font-size:11px; color:var(--text-soft);">
+            OpenAI: <code>/v1/chat/completions</code> · Embeddings: <code>/v1/embeddings</code> · Anthropic: <code>/v1/messages</code> · Cooldowns: <span id="gw-cooldown-text">None active</span>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="cc-table">
+              <thead>
+                <tr><th>Time</th><th>Requested</th><th>Resolved Route</th><th>Flags</th><th>Latency</th></tr>
+              </thead>
+              <tbody id="gw-events-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="cc-card">
+          <div class="cc-card-head">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span class="cc-title">User-Space Resource Shedder</span>
+              <span class="branch-pill" id="win-res-reclaim-pill">Reclaimable: 0.0 MB</span>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button class="btn-mini" onclick="loadOsResources()">Scan Hogs</button>
+              <button class="btn-mini" onclick="shedOsResource('all')">Quiet Mode</button>
+            </div>
+          </div>
+          <div style="font-size:11.5px; color:var(--text-soft);">
+            Opt-in allowlisted user-space background targets only (Widgets, Copilot overlay, Search UI cache, Game Bar, Steam WebHelper, idle Ollama VRAM). OS kernel &amp; IDE processes are denylist-protected.
+          </div>
+          <table class="cc-table">
+            <thead>
+              <tr><th>Target</th><th>Footprint</th><th>Action</th></tr>
+            </thead>
+            <tbody id="cc-win-resources-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="cc-card">
+        <div class="cc-card-head">
           <span class="cc-title">Declarative Plugin Packs (Zero Arbitrary Exec)</span>
         </div>
         <div id="cc-plugins-grid" class="cc-grid"></div>
@@ -2293,8 +2989,22 @@ STUDIO_HTML = r"""<!DOCTYPE html>
 
       <div class="cc-card">
         <div class="cc-card-head">
-          <span class="cc-title">Operations Run Ledger (ops_run_log)</span>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span class="cc-title">Operations Run Ledger (Flight Recorder)</span>
+            <span class="branch-pill">Click any row to inspect outputs &amp; artifacts</span>
+          </div>
+          <button class="btn-mini" id="btn-ledger-demo" onclick="toggleLedgerDemoMode()" title="Swap personal history rows for clean benchmark showcase examples before screenshots">Demo Safe: OFF</button>
         </div>
+        <div class="ops-dispatch-bar">
+          <input class="ws-input" id="ops-live-objective" type="text" placeholder="Execute or dry-run an objective directly in Flight Recorder..." style="flex:1; min-width:240px;" onkeydown="if(event.key==='Enter') dispatchLiveOperation(false);" />
+          <label style="display:inline-flex; align-items:center; gap:5px; font-family:var(--font-mono); font-size:11px; color:var(--text-soft); cursor:pointer;" title="When checked, execute through the routed cloud/local/MI300X gateway instead of fast local Frank-v1">
+            <input type="checkbox" id="ops-exec-model" />
+            <span>Route Live Model</span>
+          </label>
+          <button class="btn-mini" onclick="dispatchLiveOperation(false)">Execute Live</button>
+          <button class="btn-mini" onclick="dispatchLiveOperation(true)">Plan Dry-Run</button>
+        </div>
+        <div id="ops-live-result" style="display:none; padding:9px 11px; border-radius:8px; border:1px solid var(--border-accent); background:var(--bg-elevated); font-size:11.5px;"></div>
         <div style="overflow-x:auto;">
           <table class="cc-table">
             <thead>
@@ -2528,6 +3238,316 @@ STUDIO_HTML = r"""<!DOCTYPE html>
       </div>
     </section>
 
+    <section class="cc-wrap" id="carbon-vault-stage" style="display:none;">
+      <!-- TIER 1: Sovereign Proof Capsules, Drain Control & Neural Replay KPI Strip -->
+      <div class="cc-card" style="background:var(--bg-rail); border-color:var(--border-strong);">
+        <div class="cc-card-head">
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <span class="cc-title" style="font-size:13px; color:var(--text);">Carbon Vault · Sovereign Proof Capsules &amp; Ledger Gates</span>
+            <span class="branch-pill" id="cv-drain-badge">TRAFFIC: ACTIVE</span>
+            <span class="branch-pill" id="cv-ledger-badge">LEDGER: VERIFYING</span>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn-mini" id="btn-cv-drain" onclick="toggleVaultDrain()">Drain Node</button>
+            <button class="btn-mini" id="btn-cv-resume-all" onclick="resumeVaultDrained()">Resume Checkpoints</button>
+            <button class="btn-mini" onclick="loadCarbonVault()">Refresh</button>
+          </div>
+        </div>
+        <div style="font-size:12px; color:var(--text-soft);">
+          Every run seals RFC-6962 Merkle checkpoints anchored into the SHA-256 ledger and embeds Frank-v1's 3,246 IEEE-754 float64 weights (~12 KB) so any third party can re-derive routing &amp; gate proofs offline in &lt;2 ms without trusting Jupiter.
+        </div>
+        <div class="cc-kpi-strip">
+          <div class="cc-kpi-cell">
+            <span class="cc-kpi-k">Sealed Capsules</span>
+            <span class="cc-kpi-v" id="cv-kpi-total">0</span>
+          </div>
+          <div class="cc-kpi-cell">
+            <span class="cc-kpi-k">Pending HITL Gates</span>
+            <span class="cc-kpi-v" id="cv-kpi-gates">0</span>
+          </div>
+          <div class="cc-kpi-cell">
+            <span class="cc-kpi-k">Drained Checkpoints</span>
+            <span class="cc-kpi-v" id="cv-kpi-drained">0</span>
+          </div>
+          <div class="cc-kpi-cell">
+            <span class="cc-kpi-k">Node State</span>
+            <span class="cc-kpi-v" id="cv-kpi-drain-mode" style="font-size:15px;">ACTIVE</span>
+          </div>
+          <div class="cc-kpi-cell">
+            <span class="cc-kpi-k">Frank-v1 Weights</span>
+            <span class="cc-kpi-v" id="cv-kpi-weights" style="font-size:14px;">--</span>
+          </div>
+          <div class="cc-kpi-cell">
+            <span class="cc-kpi-k">Proof Spec</span>
+            <span class="cc-kpi-v" style="font-size:14px;">RFC-6962 · FP64</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- TIER 2: Seal & Dispatch Ledger-Gated Capsule -->
+      <div class="cc-card" style="border-color:var(--border-accent);">
+        <div class="cc-card-head">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span class="cc-title">Seal &amp; Dispatch Checkpointed Run</span>
+            <span class="branch-pill">Enforced Through ImmutableLedger</span>
+            <span class="branch-pill">0 MB GPU VRAM</span>
+          </div>
+        </div>
+        <div class="ops-dispatch-bar">
+          <input class="ws-input" id="cv-dispatch-input" type="text" placeholder="Enter an objective to seal into a deterministic Proof Capsule (e.g. Refactor router.py failover logic)..." style="flex:1; min-width:240px;" onkeydown="if(event.key==='Enter') dispatchVaultCapsule();" />
+          <label style="display:inline-flex; align-items:center; gap:5px; font-family:var(--font-mono); font-size:11px; color:var(--text-soft); cursor:pointer;" title="Halt after SEALED_PLAN and require a SHA-256 ledger approval event before execution">
+            <input type="checkbox" id="cv-req-gate" checked />
+            <span>Require Ledger HITL Gate</span>
+          </label>
+          <label style="display:inline-flex; align-items:center; gap:5px; font-family:var(--font-mono); font-size:11px; color:var(--text-soft); cursor:pointer;">
+            <input type="checkbox" id="cv-prefer-local" />
+            <span>Prefer Local</span>
+          </label>
+          <label style="display:inline-flex; align-items:center; gap:5px; font-family:var(--font-mono); font-size:11px; color:var(--text-soft); cursor:pointer;">
+            <input type="checkbox" id="cv-exec-model" />
+            <span>Route Live Model</span>
+          </label>
+          <button class="btn-send" style="height:30px;" onclick="dispatchVaultCapsule()">Seal &amp; Dispatch</button>
+        </div>
+        <div id="cv-dispatch-status" style="display:none; padding:9px 11px; border-radius:8px; border:1px solid var(--border-accent); background:var(--bg-elevated); font-family:var(--font-mono); font-size:11px;"></div>
+      </div>
+
+      <!-- TIER 3: Active Ledger Gates & Drained Checkpoints Queue -->
+      <div class="cc-card" id="cv-queue-card">
+        <div class="cc-card-head">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span class="cc-title">Active Ledger HITL Gates &amp; Drained Checkpoints</span>
+            <span class="branch-pill" id="cv-queue-pill">0 awaiting action</span>
+          </div>
+        </div>
+        <div id="cv-queue-list" style="display:flex; flex-direction:column; gap:8px;">
+          <div style="color:var(--muted); font-size:12px;">No runs currently paused at a Ledger Gate or Node Drain checkpoint.</div>
+        </div>
+      </div>
+
+      <!-- TIER 4: Split Capsule Merkle Explorer + Zero-Trust Third-Party Verifier & Tamper Lab -->
+      <div class="cv-split-grid">
+        <div class="cc-card">
+          <div class="cc-card-head">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span class="cc-title">Sealed Capsules &amp; Checkpoint Chain</span>
+              <span class="branch-pill">Click row to inspect Merkle proof</span>
+            </div>
+          </div>
+          <div style="overflow-x:auto; max-height:260px; overflow-y:auto;">
+            <table class="cc-table">
+              <thead>
+                <tr><th>Op ID</th><th>Objective</th><th>Route</th><th>Status</th><th>Steps</th><th>Action</th></tr>
+              </thead>
+              <tbody id="cv-capsules-body"></tbody>
+            </table>
+          </div>
+          <div id="cv-capsule-detail" style="margin-top:8px; padding-top:8px; border-top:1px solid var(--border);">
+            <div style="color:var(--muted); font-size:12px;">Select any sealed capsule above (or send a chat / dispatch) to inspect its checkpoint SHA-256 chain and Merkle root.</div>
+          </div>
+        </div>
+
+        <div class="cc-card" style="border-color:var(--border-strong);">
+          <div class="cc-card-head">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span class="cc-title">Zero-Trust Third-Party Verifier &amp; Tamper Lab</span>
+              <span class="branch-pill" id="cv-verdict-pill">Awaiting .jproof</span>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <input type="file" id="cv-upload-jproof" accept=".json,application/json" style="display:none;" onchange="handleVaultFileUpload(this.files); this.value='';" />
+              <button class="btn-mini" onclick="document.getElementById('cv-upload-jproof').click()">Load .jproof File</button>
+              <button class="btn-send" style="height:28px; padding:0 11px;" onclick="runZeroTrustVerifier()">Verify Proof</button>
+            </div>
+          </div>
+          <div style="font-size:11.5px; color:var(--text-soft);">
+            Stateless verification: re-computes every SHA-256 link, RFC-6962 Merkle inclusion path, and re-executes Frank-v1's 3,246 float64 neural forward pass + planner from the JSON below with zero DB trust.
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <span style="font-family:var(--font-mono); font-size:10.5px; color:var(--muted);">ADVERSARIAL LAB:</span>
+            <button class="btn-mini" onclick="simulateCapsuleTamper('route')" title="Mutate primary_target in SEALED_PLAN without matching neural forward pass">Tamper Route</button>
+            <button class="btn-mini" onclick="simulateCapsuleTamper('output')" title="Flip 1 byte in SEALED_OUTPUT preview">Tamper Output</button>
+            <button class="btn-mini" onclick="simulateCapsuleTamper('gate')" title="Strip LEDGER_GATE_APPROVED to simulate an unauthorized gate bypass">Forge Gate Bypass</button>
+            <button class="btn-mini" onclick="restoreCleanCapsule()">Restore Clean</button>
+          </div>
+          <textarea class="cv-json-editor" id="cv-verifier-json" spellcheck="false" placeholder="Load a capsule from the left table or upload any .jproof.json bundle to verify offline..."></textarea>
+          <div id="cv-verifier-report" style="display:flex; flex-direction:column; gap:6px;"></div>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 10px; border-radius:7px; border:1px solid var(--border); background:var(--code-bg); font-family:var(--font-mono); font-size:10.5px; color:var(--muted);">
+            <span id="cv-cli-cmd">python -B -m src.memoryos.carbon_capsule verify capsule.jproof.json</span>
+            <button class="btn-mini" style="padding:2px 8px;" onclick="copyToClipboard(document.getElementById('cv-cli-cmd').textContent)">Copy CLI</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TIER 5: Frank GitHub Issue Fixer & Public Glass Box Trust Receipts -->
+      <div class="cc-card" id="cv-issue-fixer-card" style="border-color:var(--border-accent);">
+        <div class="cc-card-head">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span class="cc-title">Frank GitHub Issue Fixer &amp; Public Glass Box Trust Receipts</span>
+            <span class="branch-pill">Isolated Git Worktree</span>
+            <span class="branch-pill">Safe Test Gate</span>
+            <span class="branch-pill">Adversarial Consensus</span>
+            <span class="branch-pill" id="tr-kpi-pill">0 receipts · $0.00</span>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn-mini" onclick="loadTrustReceipts()">Refresh Receipts</button>
+          </div>
+        </div>
+        <div style="font-size:12px; color:var(--text-soft);">
+          Open mathematical verification vs opaque corporate "trust us" wrappers: AI has been deterministic computation since chess engines challenged Garry Kasparov in the late 1980s. Dispatch Frank inside an isolated <code>git worktree</code>, enforce a real test gate + dual-model consensus review, and export a shareable SHA-256 <code>.jtrust.json</code> receipt.
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <input class="ws-input" id="if-issue-ref" type="text" placeholder="GitHub issue (e.g. JupiterIsland/memoryos#1) or local issue title..." style="flex:1.2; min-width:240px;" />
+          <input class="ws-input" id="if-test-cmd" type="text" value="python -B -m unittest tests/test_frank.py" placeholder="Allowlisted test gate (e.g. python -B -m unittest tests/test_frank.py)" style="flex:1; min-width:230px; font-family:var(--font-mono); font-size:11px;" />
+          <label style="display:inline-flex; align-items:center; gap:5px; font-family:var(--font-mono); font-size:11px; color:var(--text-soft); cursor:pointer;" title="Invoke routed primary solver + Adversarial Principal Reviewer through Studio gateway">
+            <input type="checkbox" id="if-exec-model" />
+            <span>Live Solver + Reviewer</span>
+          </label>
+          <button class="btn-send" style="height:30px;" id="btn-if-dispatch" onclick="dispatchFrankIssueFix()">Fix in Worktree &amp; Seal Receipt</button>
+        </div>
+        <textarea class="ws-input" id="if-issue-body" rows="2" style="height:56px; padding:7px 10px; font-family:var(--font-sans); resize:vertical;" placeholder="Optional issue details, reproduction steps, or acceptance criteria..."></textarea>
+        <div id="if-dispatch-status" style="display:none; padding:8px 10px; border-radius:8px; border:1px solid var(--border-accent); background:var(--bg-elevated); font-family:var(--font-mono); font-size:11px;"></div>
+
+        <div class="cv-split-grid">
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <span class="cc-kpi-k">Issued Glass Box Trust Receipts (Click to share or verify)</span>
+            <div style="overflow-x:auto; max-height:230px; overflow-y:auto;">
+              <table class="cc-table">
+                <thead>
+                  <tr><th>Receipt ID</th><th>Subject</th><th>Grade</th><th>Review</th><th>Action</th></tr>
+                </thead>
+                <tbody id="tr-receipts-body">
+                  <tr><td colspan="5" style="color:var(--muted);">No Trust Receipts minted yet.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                <span class="cc-kpi-k">Shareable GitHub Trust Receipt</span>
+                <span class="branch-pill" id="tr-verify-pill">Ready</span>
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button class="btn-mini" onclick="copyCurrentTrustMarkdown()">Copy GitHub Markdown</button>
+                <button class="btn-mini" onclick="downloadCurrentTrustReceipt()">Download .jtrust.json</button>
+                <button class="btn-mini" onclick="verifyCurrentTrustReceipt()">Verify SHA-256</button>
+              </div>
+            </div>
+            <textarea class="cv-json-editor" id="tr-markdown-preview" spellcheck="false" style="min-height:165px;" placeholder="Dispatch an issue fix above or click 'Trust Receipt' on any capsule to generate a shareable GitHub Markdown & .jtrust.json receipt..."></textarea>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div id="wayback-stage" class="cc-wrap" style="display:none;">
+      <div class="cc-card" style="background:var(--bg-rail); border-color:var(--border-strong);">
+        <div class="cc-card-head">
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <span class="cc-title" style="font-size:13px; color:var(--text);">Wayback Time Machine · Old Site Media &amp; Preservation Mode Recovery</span>
+            <span class="branch-pill" id="wb-status-pill">CDX: READY</span>
+            <span class="branch-pill" id="wb-count-pill">0 Snapshots</span>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn-mini" onclick="loadWaybackBundles()">Refresh Bundles</button>
+            <button class="btn-mini" onclick="switchStageView('ops')">Back to Chat</button>
+          </div>
+        </div>
+        <div style="font-size:12px; color:var(--text-soft);">
+          Scan Wayback CDX archives, recover raw snapshots with SSRF guards and SHA-256 provenance, preserve verbatim headings (e.g. <code>.:news:.</code>), index with Mistral, and export static shareable <code>.zip</code> bundles.
+        </div>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:4px;">
+          <input class="ws-input" id="wb-domain" type="text" placeholder="paul-draper.net" style="flex:1; min-width:220px;" onkeydown="if(event.key==='Enter'){event.preventDefault(); scanWaybackCdx();}" />
+          <input class="ws-input" id="wb-from-year" type="text" placeholder="From (e.g. 2003)" style="width:110px;" />
+          <input class="ws-input" id="wb-to-year" type="text" placeholder="To (e.g. 2010)" style="width:110px;" />
+          <select class="ws-input" id="wb-media-filter" style="width:auto; padding:0 8px;">
+            <option value="all" selected>All Media</option>
+            <option value="audio">Audio</option>
+            <option value="video">Video</option>
+            <option value="image">Image</option>
+            <option value="html">HTML</option>
+            <option value="document">Document</option>
+            <option value="archive">Archive</option>
+          </select>
+          <button class="btn-send" id="wb-scan-btn" onclick="scanWaybackCdx()" style="height:30px;">Scan Wayback CDX</button>
+        </div>
+        <div id="wb-action-status" style="font-family:var(--font-mono); font-size:11px; color:var(--muted);"></div>
+      </div>
+
+      <div class="cc-card">
+        <div class="cc-card-head">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span class="cc-title">CDX Snapshot Results</span>
+            <label style="display:inline-flex; align-items:center; gap:5px; font-size:11.5px; color:var(--text-soft); cursor:pointer;">
+              <input type="checkbox" id="wb-download-media" checked /> Download Media Files
+            </label>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn-mini" onclick="toggleAllWaybackSnapshots(true)">Select All</button>
+            <button class="btn-mini" onclick="toggleAllWaybackSnapshots(false)">Clear</button>
+            <button class="btn-send" id="wb-recover-btn" onclick="recoverSelectedWayback()" style="height:26px; font-size:11px;">Recover Selected &amp; Build Bundle</button>
+          </div>
+        </div>
+        <div style="overflow-x:auto; max-height:320px; overflow-y:auto;">
+          <table class="cc-table">
+            <thead>
+              <tr>
+                <th style="width:28px;"><input type="checkbox" id="wb-select-all" onchange="toggleAllWaybackSnapshots(this.checked)" /></th>
+                <th>Type</th>
+                <th>Timestamp</th>
+                <th>Original URL</th>
+                <th>Size</th>
+              </tr>
+            </thead>
+            <tbody id="wb-snapshots-body">
+              <tr><td colspan="5" style="color:var(--muted); font-size:11.5px;">Enter a domain or URL above and click Scan Wayback CDX.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="cc-card">
+        <div class="cc-card-head">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span class="cc-title">Mistral Archival Index &amp; Preservation Mode</span>
+            <span class="branch-pill" id="wb-mistral-provider">Model: Standby</span>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn-mini" id="wb-mistral-btn" onclick="runMistralArchivalIndex()">Mistral Archival Index</button>
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:10px;">
+          <div>
+            <div style="font-size:11px; font-family:var(--font-mono); color:var(--muted); margin-bottom:4px;">PRESERVED HEADINGS (VERBATIM)</div>
+            <div id="wb-preserved-headings" style="padding:8px 10px; border-radius:6px; border:1px solid var(--border); background:var(--code-bg); font-family:var(--font-mono); font-size:11.5px; color:var(--text-soft); min-height:110px; max-height:220px; overflow-y:auto;">
+              Recover HTML snapshots or run Mistral Archival Index to inspect preserved headings.
+            </div>
+          </div>
+          <div>
+            <div style="font-size:11px; font-family:var(--font-mono); color:var(--muted); margin-bottom:4px;">MISTRAL ARCHIVAL SUMMARY</div>
+            <textarea class="cv-json-editor" id="wb-mistral-summary" spellcheck="false" style="min-height:110px;" placeholder="Click 'Mistral Archival Index' to summarize recovered metadata &amp; media tracks..."></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="cc-card">
+        <div class="cc-card-head">
+          <span class="cc-title">Recovered Share Bundles (memory/wayback)</span>
+          <span class="branch-pill" id="wb-bundles-count">0 Bundles</span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="cc-table">
+            <thead>
+              <tr><th>Bundle ID</th><th>Domain</th><th>Files</th><th>Bytes</th><th>Created (UTC)</th><th>Export</th></tr>
+            </thead>
+            <tbody id="wb-bundles-body">
+              <tr><td colspan="6" style="color:var(--muted); font-size:11.5px;">No recovered bundles yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
     <section class="thread-wrap" id="chat-log">
       <div class="thread-inner" id="thread-inner">
         <div class="empty-state" id="empty-state">
@@ -2539,28 +3559,14 @@ STUDIO_HTML = r"""<!DOCTYPE html>
 
           <div class="frank-hero" id="frank-hero-card">
             <div class="frank-hero-head">
-              <span class="frank-hero-kicker">FRANK DECISION · LIVE ROUTING</span>
-              <span class="branch-pill" id="fh-badge">0 MB VRAM · EWC</span>
-            </div>
-            <div class="frank-hero-grid">
-              <div class="frank-hero-cell">
-                <span class="frank-hero-k">Selected Engine</span>
-                <span class="frank-hero-v" id="fh-model">Frank: Auto</span>
-              </div>
-              <div class="frank-hero-cell">
-                <span class="frank-hero-k">Intent</span>
-                <span class="frank-hero-v" id="fh-intent">Ready</span>
-              </div>
-              <div class="frank-hero-cell">
-                <span class="frank-hero-k">VRAM Saved</span>
-                <span class="frank-hero-v" id="fh-vram">Local GPU Free</span>
-              </div>
-              <div class="frank-hero-cell">
-                <span class="frank-hero-k">Decision Time</span>
-                <span class="frank-hero-v" id="fh-lat">&lt; 1 ms</span>
+              <span class="frank-hero-kicker">FRANK ROUTER · <span id="fh-model" style="color:var(--accent);">Frank: Auto</span> · <span id="fh-intent" style="color:var(--text-soft);">Ready</span></span>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <span class="branch-pill" id="fh-vram">Local GPU Free</span>
+                <span class="branch-pill" id="fh-lat">&lt; 1 ms</span>
+                <span class="branch-pill" id="fh-badge">0 MB VRAM · EWC</span>
               </div>
             </div>
-            <div class="frank-hero-reason" id="fh-reason">
+            <div class="frank-hero-reason" id="fh-reason" style="display:none;">
               Type an objective below — Frank classifies intent on CPU in under a millisecond and routes automatically.
             </div>
           </div>
@@ -2620,7 +3626,7 @@ STUDIO_HTML = r"""<!DOCTYPE html>
         <textarea
           id="prompt-input"
           rows="2"
-          placeholder="State an objective... (Jupiter Studio selects the optimal compute resource automatically; Ctrl+K to inspect/override)"
+          placeholder="Ask anything or state an objective... (Enter to send, Shift+Enter for newline, Ctrl+K for models)"
           oninput="autoGrowPrompt(this); scheduleSpeculativeRadar();"
           onkeydown="handleComposerKey(event)"
         ></textarea>
@@ -2633,6 +3639,7 @@ STUDIO_HTML = r"""<!DOCTYPE html>
             <button class="tool-pill" id="upload-file-btn" onclick="document.getElementById('upload-file-input').click()">+ File</button>
             <button class="tool-pill" id="upload-image-btn" onclick="document.getElementById('upload-image-input').click()">+ Image</button>
             <button class="tool-pill" id="btn-arena" onclick="toggleDualArena()">Dual Arena</button>
+            <button class="tool-pill" id="btn-ledger-gate" onclick="toggleLedgerGateMode()" title="Require cryptographic operator approval in ImmutableLedger before executing model">Ledger Gate</button>
           </div>
 
           <div class="footer-right">
@@ -2657,7 +3664,7 @@ STUDIO_HTML = r"""<!DOCTYPE html>
   </div>
 </div>
 
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 
 <script>
 const SENSITIVE_BASENAMES = new Set([
@@ -2702,12 +3709,142 @@ function isSensitiveFilename(name) {
   return SENSITIVE_EXTS.some((ext) => clean.endsWith(ext));
 }
 
-function showToast(msg) {
+let toastTimer = null;
+function showToast(msg, variant = "") {
   const el = document.getElementById("toast");
   if (!el) return;
   el.textContent = String(msg || "");
+  el.classList.remove("toast-send", "toast-recv", "toast-err");
+  if (variant === "send") el.classList.add("toast-send");
+  else if (variant === "recv") el.classList.add("toast-recv");
+  else if (variant === "err") el.classList.add("toast-err");
   el.classList.add("show");
-  setTimeout(() => el.classList.remove("show"), 2600);
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 3200);
+}
+
+function playUiChime(kind = "send") {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    const now = ctx.currentTime;
+    if (kind === "send") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.exponentialRampToValueAtTime(587.33, now + 0.08);
+      gain.gain.setValueAtTime(0.04, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      osc.start(now);
+      osc.stop(now + 0.095);
+    } else if (kind === "recv") {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(587.33, now);
+      osc.frequency.setValueAtTime(880, now + 0.065);
+      gain.gain.setValueAtTime(0.055, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.start(now);
+      osc.stop(now + 0.165);
+    } else if (kind === "err") {
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(220, now);
+      gain.gain.setValueAtTime(0.04, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      osc.start(now);
+      osc.stop(now + 0.145);
+    }
+    setTimeout(() => { try { ctx.close(); } catch (_) {} }, 250);
+  } catch (_) {}
+}
+
+function notifyMessageEvent(kind, label, detail = "") {
+  if (kind === "send") {
+    playUiChime("send");
+    showToast(`↗ Sending to ${label}...`, "send");
+  } else if (kind === "recv") {
+    playUiChime("recv");
+    const suffix = detail ? ` (${detail})` : "";
+    showToast(`✓ Reply received from ${label}${suffix}`, "recv");
+    if (document.hidden) {
+      document.title = `● Reply Ready — Jupiter Studio`;
+    }
+  } else if (kind === "err") {
+    playUiChime("err");
+    showToast(`⚠ ${label}${detail ? ": " + detail : ""}`, "err");
+  }
+}
+
+window.addEventListener("focus", () => {
+  if (document.title.startsWith("●")) {
+    document.title = "MemoryOS // Jupiter Studio";
+  }
+});
+
+function formatLatencyMs(ms) {
+  const n = Number(ms || 0);
+  if (!Number.isFinite(n) || n <= 0) return "";
+  if (n >= 1000) return `${(n / 1000).toFixed(1)}s`;
+  return `${Math.round(n)} ms`;
+}
+
+function formatMetaLabelDisplay(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "Assistant";
+  return s.replace(/(\d+(?:\.\d+)?)\s*ms\b/, (_, num) => formatLatencyMs(parseFloat(num)));
+}
+
+function formatClockTime(isoOrNow) {
+  try {
+    const dt = isoOrNow ? new Date(isoOrNow) : new Date();
+    if (isNaN(dt.getTime())) return "";
+    return dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  } catch (_) {
+    return "";
+  }
+}
+
+function renderSentFilePillsFromMeta(metaStr) {
+  const raw = String(metaStr || "").trim();
+  if (!raw) return "";
+  const parts = raw.split("|").map((p) => p.trim()).filter(Boolean);
+  if (!parts.length) return "";
+  const pills = parts.map((p) => {
+    if (p.startsWith("file:")) {
+      return `<span class="sent-file-pill" title="Uploaded file saved in session">📎 ${escapeHtml(p.slice(5))}</span>`;
+    }
+    if (p.startsWith("ws:")) {
+      return `<span class="sent-file-pill" title="Workspace file attached">📁 ${escapeHtml(p.slice(3))}</span>`;
+    }
+    if (p.startsWith("img:")) {
+      return `<span class="sent-file-pill" title="Attached image">🖼 Image attached</span>`;
+    }
+    return `<span class="sent-file-pill">📎 ${escapeHtml(p)}</span>`;
+  }).join("");
+  return `<div class="msg-files-row">${pills}</div>`;
+}
+
+function renderSentFilesArchive(files) {
+  const box = document.getElementById("sent-files-archive");
+  const cnt = document.getElementById("sent-files-count");
+  if (!box) return;
+  const list = Array.isArray(files) ? files : [];
+  if (cnt) cnt.textContent = `${list.length} saved`;
+  if (!list.length) {
+    box.innerHTML = `<div style="color:var(--muted);">No files sent in chats yet.</div>`;
+    return;
+  }
+  box.innerHTML = list.slice(0, 30).map((f) => {
+    const icon = f.source === "workspace" ? "📁" : (f.source === "image" ? "🖼" : "📎");
+    const kb = f.size_bytes ? ` · ${(Number(f.size_bytes) / 1024).toFixed(1)} KB` : "";
+    return `<div style="display:flex; align-items:center; justify-content:space-between; gap:6px; padding:3px 6px; border-radius:6px; background:var(--bg-surface); border:1px solid var(--border); cursor:pointer;" onclick="openSession('${escapeHtml(f.session_id || "")}')" title="Click to open chat session (${escapeHtml(f.saved_path || f.filename)})">
+      <span style="color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${icon} ${escapeHtml(f.filename || "file")}${kb}</span>
+      <span style="font-family:var(--font-mono); font-size:9.5px; color:var(--muted); flex-shrink:0;">${escapeHtml(formatRelativeIso(f.created_at))}</span>
+    </div>`;
+  }).join("");
 }
 
 async function copyToClipboard(text) {
@@ -2839,28 +3976,272 @@ let currentVideoBlobUrl = null;
 let activeHfTask = "8gb-gguf";
 
 function switchStageView(view) {
-  activeStageView = view === "control" ? "control" : (view === "video" ? "video" : (view === "hf" ? "hf" : "ops"));
+  activeStageView = view === "control" ? "control" : (view === "vault" ? "vault" : (view === "wayback" ? "wayback" : (view === "video" ? "video" : (view === "hf" ? "hf" : "ops"))));
   const isOps = activeStageView === "ops";
+  const isVault = activeStageView === "vault";
+  const isWayback = activeStageView === "wayback";
   const isVideo = activeStageView === "video";
   const isHf = activeStageView === "hf";
   const isCC = activeStageView === "control";
   const chatEl = document.getElementById("chat-log");
   const compEl = document.getElementById("composer-region");
+  const vaultEl = document.getElementById("carbon-vault-stage");
+  const wbEl = document.getElementById("wayback-stage");
   const vidEl = document.getElementById("cloud-video-stage");
   const hfEl = document.getElementById("hf-hub-stage");
   const ccEl = document.getElementById("control-centre-stage");
   if (chatEl) chatEl.style.display = isOps ? "flex" : "none";
   if (compEl) compEl.style.display = isOps ? "block" : "none";
+  if (vaultEl) vaultEl.style.display = isVault ? "flex" : "none";
+  if (wbEl) wbEl.style.display = isWayback ? "flex" : "none";
   if (vidEl) vidEl.style.display = isVideo ? "flex" : "none";
   if (hfEl) hfEl.style.display = isHf ? "flex" : "none";
   if (ccEl) ccEl.style.display = isCC ? "flex" : "none";
   document.getElementById("stage-btn-ops")?.classList.toggle("active", isOps);
+  document.getElementById("stage-btn-vault")?.classList.toggle("active", isVault);
+  document.getElementById("stage-btn-wayback")?.classList.toggle("active", isWayback);
   document.getElementById("stage-btn-video")?.classList.toggle("active", isVideo);
   document.getElementById("stage-btn-hf")?.classList.toggle("active", isHf);
   document.getElementById("stage-btn-cc")?.classList.toggle("active", isCC);
-  if (isCC) loadControlCentre();
+  if (isCC) {
+    loadControlCentre();
+    startTelemetryPolling();
+  } else {
+    stopTelemetryPolling();
+  }
+  if (isVault) loadCarbonVault();
+  if (isWayback) loadWaybackStage();
   if (isVideo) loadCloudVideoStage();
   if (isHf) loadHfHubStage();
+}
+
+let wbLastSnapshots = [];
+let wbLastRecoveredManifest = null;
+
+function loadWaybackStage() {
+  loadWaybackBundles();
+}
+
+async function scanWaybackCdx() {
+  const domain = (document.getElementById("wb-domain")?.value || "").trim();
+  if (!domain) {
+    showToast("Enter a domain or URL to scan.");
+    return;
+  }
+  const fromYear = (document.getElementById("wb-from-year")?.value || "").trim();
+  const toYear = (document.getElementById("wb-to-year")?.value || "").trim();
+  const mediaFilter = (document.getElementById("wb-media-filter")?.value || "all").trim();
+  const statusEl = document.getElementById("wb-action-status");
+  const pillEl = document.getElementById("wb-status-pill");
+  if (pillEl) pillEl.textContent = "CDX: SCANNING...";
+  if (statusEl) statusEl.textContent = `Querying Wayback CDX for ${domain}...`;
+
+  try {
+    const res = await fetch("/api/wayback/scan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        url_or_domain: domain,
+        match_type: "prefix",
+        from_year: fromYear,
+        to_year: toYear,
+        media_filter: mediaFilter,
+        limit: 150,
+      }),
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      if (pillEl) pillEl.textContent = "CDX: ERROR";
+      if (statusEl) statusEl.textContent = data.error || "CDX scan failed.";
+      return;
+    }
+    wbLastSnapshots = Array.isArray(data.snapshots) ? data.snapshots : [];
+    if (pillEl) pillEl.textContent = "CDX: OK";
+    const countPill = document.getElementById("wb-count-pill");
+    if (countPill) countPill.textContent = `${wbLastSnapshots.length} Snapshots`;
+    if (statusEl) statusEl.textContent = `Found ${wbLastSnapshots.length} deduplicated snapshots for ${data.query || domain}.`;
+    renderWaybackSnapshotsTable();
+  } catch (err) {
+    if (pillEl) pillEl.textContent = "CDX: ERROR";
+    if (statusEl) statusEl.textContent = `Scan error: ${err}`;
+  }
+}
+
+function renderWaybackSnapshotsTable() {
+  const body = document.getElementById("wb-snapshots-body");
+  if (!body) return;
+  if (!wbLastSnapshots.length) {
+    body.innerHTML = '<tr><td colspan="5" style="color:var(--muted); font-size:11.5px;">No snapshots matched the current filter.</td></tr>';
+    return;
+  }
+  body.innerHTML = wbLastSnapshots.map((s, idx) => {
+    const mtype = escapeHtml(String(s.media_type || "other").toUpperCase());
+    const ts = escapeHtml(String(s.timestamp || ""));
+    const orig = escapeHtml(String(s.original || ""));
+    const bytes = Number(s.length || 0);
+    return `<tr>
+      <td><input type="checkbox" class="wb-snap-cb" data-idx="${idx}" checked /></td>
+      <td><span class="branch-pill">${mtype}</span></td>
+      <td style="font-family:var(--font-mono); font-size:11px;">${ts}</td>
+      <td style="font-family:var(--font-mono); font-size:11px; word-break:break-all;">${orig}</td>
+      <td style="font-family:var(--font-mono); font-size:11px;">${bytes}</td>
+    </tr>`;
+  }).join("");
+}
+
+function toggleAllWaybackSnapshots(checked) {
+  const master = document.getElementById("wb-select-all");
+  if (master) master.checked = !!checked;
+  document.querySelectorAll(".wb-snap-cb").forEach((cb) => { cb.checked = !!checked; });
+}
+
+async function recoverSelectedWayback() {
+  const selected = [];
+  document.querySelectorAll(".wb-snap-cb:checked").forEach((cb) => {
+    const idx = Number(cb.getAttribute("data-idx"));
+    if (Number.isInteger(idx) && wbLastSnapshots[idx]) {
+      selected.push(wbLastSnapshots[idx]);
+    }
+  });
+  if (!selected.length) {
+    showToast("Select at least one snapshot to recover.");
+    return;
+  }
+  const rawDomain = (document.getElementById("wb-domain")?.value || "archive").trim();
+  const domainLabel = rawDomain.replace(/[^A-Za-z0-9_-]+/g, "_").replace(/^_+|_+$/g, "") || "archive";
+  const downloadMedia = !!document.getElementById("wb-download-media")?.checked;
+  const statusEl = document.getElementById("wb-action-status");
+  if (statusEl) statusEl.textContent = `Recovering ${selected.length} snapshots with SSRF & SHA-256 verification...`;
+
+  try {
+    const res = await fetch("/api/wayback/recover", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        snapshots: selected,
+        domain_label: domainLabel,
+        download_media: downloadMedia,
+      }),
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      if (statusEl) statusEl.textContent = data.error || "Recovery failed.";
+      return;
+    }
+    wbLastRecoveredManifest = data.manifest || null;
+    renderPreservedHeadingsFromManifest(wbLastRecoveredManifest);
+    if (statusEl) statusEl.textContent = `Bundle ${data.bundle_id} created: ${data.recovered_count} recovered, ${data.failed_count} failed.`;
+    loadWaybackBundles();
+  } catch (err) {
+    if (statusEl) statusEl.textContent = `Recovery error: ${err}`;
+  }
+}
+
+function renderPreservedHeadingsFromManifest(manifest) {
+  const el = document.getElementById("wb-preserved-headings");
+  if (!el) return;
+  const items = (manifest && Array.isArray(manifest.items)) ? manifest.items : [];
+  const headings = [];
+  const seen = new Set();
+  items.forEach((it) => {
+    (it.preserved_headings || []).forEach((h) => {
+      const txt = typeof h === "string" ? h : (h && h.text ? h.text : "");
+      if (txt && !seen.has(txt)) {
+        seen.add(txt);
+        headings.push(txt);
+      }
+    });
+  });
+  if (!headings.length) {
+    el.textContent = "No verbatim headings extracted in this batch.";
+    return;
+  }
+  el.innerHTML = headings.map((h) => `<div>&bull; <code>${escapeHtml(h)}</code></div>`).join("");
+}
+
+async function runMistralArchivalIndex() {
+  const domain = (document.getElementById("wb-domain")?.value || "").trim();
+  const items = (wbLastRecoveredManifest && Array.isArray(wbLastRecoveredManifest.items)) ? wbLastRecoveredManifest.items : [];
+  const headings = [];
+  const mediaUrls = [];
+  items.forEach((it) => {
+    (it.preserved_headings || []).forEach((h) => headings.push(h));
+    if (it.original) mediaUrls.push(it.original);
+  });
+  if (!mediaUrls.length && wbLastSnapshots.length) {
+    wbLastSnapshots.slice(0, 30).forEach((s) => {
+      if (s.original) mediaUrls.push(s.original);
+    });
+  }
+  const preservedInfo = {
+    title: domain || "Wayback Archive",
+    headings,
+    media_urls: mediaUrls,
+    text_blocks: items.map((it) => `${it.timestamp} [${it.media_type}] ${it.original}`),
+  };
+  const providerEl = document.getElementById("wb-mistral-provider");
+  const summaryEl = document.getElementById("wb-mistral-summary");
+  if (providerEl) providerEl.textContent = "Model: Indexing...";
+
+  try {
+    const res = await fetch("/api/wayback/summarize", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        preserved_info: preservedInfo,
+        domain,
+        prefer_nim: true,
+      }),
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      if (providerEl) providerEl.textContent = "Model: Error";
+      if (summaryEl) summaryEl.value = data.error || "Mistral archival indexing failed.";
+      return;
+    }
+    if (providerEl) providerEl.textContent = `Model: ${data.provider || "mistral"} (${data.model || "auto"})`;
+    if (summaryEl) summaryEl.value = data.summary || "";
+  } catch (err) {
+    if (providerEl) providerEl.textContent = "Model: Error";
+    if (summaryEl) summaryEl.value = `Error: ${err}`;
+  }
+}
+
+async function loadWaybackBundles() {
+  const body = document.getElementById("wb-bundles-body");
+  const pill = document.getElementById("wb-bundles-count");
+  try {
+    const res = await fetch("/api/wayback/bundles");
+    const data = await res.json();
+    const bundles = Array.isArray(data.bundles) ? data.bundles : [];
+    if (pill) pill.textContent = `${bundles.length} Bundles`;
+    if (!body) return;
+    if (!bundles.length) {
+      body.innerHTML = '<tr><td colspan="6" style="color:var(--muted); font-size:11.5px;">No recovered bundles yet.</td></tr>';
+      return;
+    }
+    body.innerHTML = bundles.map((b) => {
+      const bid = escapeHtml(String(b.bundle_id || ""));
+      const dom = escapeHtml(String(b.domain_label || "-"));
+      const files = Number(b.total_files || 0);
+      const bytes = Number(b.total_bytes || 0);
+      const created = escapeHtml(String(b.created_utc || ""));
+      return `<tr>
+        <td style="font-family:var(--font-mono); font-size:11px;">${bid}</td>
+        <td>${dom}</td>
+        <td style="font-family:var(--font-mono); font-size:11px;">${files}</td>
+        <td style="font-family:var(--font-mono); font-size:11px;">${bytes}</td>
+        <td style="font-family:var(--font-mono); font-size:11px;">${created}</td>
+        <td><button class="btn-mini" onclick="downloadWaybackBundle('${encodeURIComponent(String(b.bundle_id || ""))}')">Download Share .zip</button></td>
+      </tr>`;
+    }).join("");
+  } catch (err) {
+    if (body) body.innerHTML = `<tr><td colspan="6" style="color:var(--muted);">Failed to load bundles: ${escapeHtml(String(err))}</td></tr>`;
+  }
+}
+
+function downloadWaybackBundle(encodedBundleId) {
+  window.open(`/api/wayback/bundles/${encodedBundleId}/export`, "_blank", "noopener");
 }
 
 function selectHfTask(task) {
@@ -3649,6 +5030,13 @@ async function loadControlCentre() {
       const lb = document.getElementById("cc-ledger-badge");
       const led = h.subsystems?.ledger || {};
       if (lb) lb.textContent = `${led.valid ? "LEDGER VALID" : "LEDGER ALERT"} · ${Number(led.event_count || 0)} events`;
+      const kpiH = document.getElementById("cc-kpi-health");
+      if (kpiH) kpiH.textContent = String(h.status || "HEALTHY").toUpperCase();
+      const kpiM = document.getElementById("cc-kpi-model");
+      const selEl = document.getElementById("target-selector");
+      if (kpiM && selEl) kpiM.textContent = selEl.value || "auto:d3";
+      const kpiL = document.getElementById("cc-kpi-latency");
+      if (kpiL) kpiL.textContent = formatLedgerLatency(h.latency_ms || 0);
 
       const bBody = document.getElementById("cc-breakers-body");
       if (bBody) {
@@ -3675,14 +5063,24 @@ async function loadControlCentre() {
     if (mRes.ok) {
       const m = await mRes.json();
       const pGrid = document.getElementById("cc-providers-grid");
+      const provEntries = Object.entries(m.providers || {}).filter(([k]) => k !== "auto");
+      const readyCount = provEntries.filter(([, info]) => Boolean(info && info.ready)).length;
+      const kpiProv = document.getElementById("cc-kpi-providers");
+      if (kpiProv) kpiProv.textContent = `${readyCount} / ${provEntries.length} ready`;
       if (pGrid) {
-        const prov = m.providers || {};
         pGrid.innerHTML = "";
-        Object.entries(prov).filter(([k]) => k !== "auto").forEach(([k, info]) => {
+        provEntries.forEach(([k, info]) => {
           const pill = document.createElement("span");
           pill.className = "branch-pill";
-          pill.style.borderColor = info?.ready ? "var(--border-accent)" : "var(--border)";
-          pill.style.color = info?.ready ? "var(--text)" : "var(--muted)";
+          if (info?.ready) {
+            pill.style.borderColor = "rgba(248, 250, 252, 0.55)";
+            pill.style.background = "rgba(248, 250, 252, 0.11)";
+            pill.style.color = "#F8FAFC";
+            pill.style.fontWeight = "700";
+          } else {
+            pill.style.borderColor = "var(--border)";
+            pill.style.color = "var(--muted)";
+          }
           pill.title = info?.reason || "Ready";
           pill.textContent = `${k}: ${info?.ready ? "READY" : "OFFLINE"}`;
           pGrid.appendChild(pill);
@@ -3723,27 +5121,919 @@ async function loadControlCentre() {
 
     if (lRes.ok) {
       const l = await lRes.json();
-      const lBody = document.getElementById("cc-ledger-body");
-      if (lBody) {
-        const runs = Array.isArray(l.runs) ? l.runs : [];
-        if (!runs.length) {
-          lBody.innerHTML = `<tr><td colspan="7" style="color:var(--muted);">No dispatched operations logged yet.</td></tr>`;
-        } else {
-          lBody.innerHTML = runs.map((r) => `
+      lastLedgerRuns = Array.isArray(l.runs) ? l.runs : [];
+      const kpiOps = document.getElementById("cc-kpi-ops");
+      if (kpiOps) {
+        const totalOps = typeof l.total_runs === "number" ? l.total_runs : lastLedgerRuns.length;
+        kpiOps.textContent = String(totalOps);
+      }
+      renderOperationsLedger();
+    }
+    renderConnectorSnippet(activeConnectorTab);
+    await Promise.all([
+      loadLiveTelemetry(false),
+      loadDevCloudStatus(),
+      loadFabricTelemetry(false),
+      loadGatewayTelemetry(),
+      loadOsResources(),
+    ]);
+  } catch (_) {}
+}
+
+let telemetryPollTimer = null;
+let telemetryPollEnabled = true;
+
+function startTelemetryPolling() {
+  stopTelemetryPolling();
+  if (!telemetryPollEnabled) return;
+  telemetryPollTimer = setInterval(() => {
+    if (activeStageView === "control" && !document.hidden) {
+      loadLiveTelemetry(false);
+    }
+  }, 4000);
+}
+
+function stopTelemetryPolling() {
+  if (telemetryPollTimer) {
+    clearInterval(telemetryPollTimer);
+    telemetryPollTimer = null;
+  }
+}
+
+function toggleTelemetryPolling() {
+  telemetryPollEnabled = !telemetryPollEnabled;
+  const btn = document.getElementById("btn-telem-poll");
+  if (btn) {
+    btn.textContent = telemetryPollEnabled ? "Live Poll: ON" : "Live Poll: PAUSED";
+    btn.classList.toggle("active", telemetryPollEnabled);
+  }
+  if (telemetryPollEnabled && activeStageView === "control") {
+    loadLiveTelemetry(true);
+    startTelemetryPolling();
+  } else {
+    stopTelemetryPolling();
+  }
+}
+
+function renderSparklineCanvas(containerEl, values, strokeColor, emptyText, secondaryValues = null, secondaryColor = "#38BDF8") {
+  if (!containerEl) return;
+  const nums = (Array.isArray(values) ? values : []).map((v) => Number(v)).filter((v) => Number.isFinite(v));
+  if (!nums.length) {
+    containerEl.innerHTML = `<span style="font-family:var(--font-mono); font-size:10.5px; color:var(--muted);">${escapeHtml(emptyText || "Awaiting samples...")}</span>`;
+    return;
+  }
+  let canvas = containerEl.querySelector("canvas");
+  if (!canvas) {
+    containerEl.innerHTML = "";
+    canvas = document.createElement("canvas");
+    containerEl.appendChild(canvas);
+  }
+  const rectW = Math.max(220, containerEl.clientWidth || 240);
+  const rectH = Math.max(48, containerEl.clientHeight || 50);
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.round(rectW * dpr);
+  canvas.height = Math.round(rectH * dpr);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, rectW, rectH);
+
+  const series = nums.length === 1 ? [nums[0], nums[0]] : nums;
+  const secNums = Array.isArray(secondaryValues)
+    ? secondaryValues.map((v) => Number(v)).filter((v) => Number.isFinite(v))
+    : [];
+  const secSeries = secNums.length ? (secNums.length === 1 ? [secNums[0], secNums[0]] : secNums) : [];
+  const combined = secSeries.length ? series.concat(secSeries) : series;
+  const minV = Math.min(...combined);
+  const maxV = Math.max(...combined);
+  const span = Math.max(1e-6, maxV - minV);
+  const padX = 6;
+  const padY = 6;
+  const toPoints = (arr) => arr.map((v, i) => {
+    const x = padX + (i / Math.max(1, arr.length - 1)) * (rectW - padX * 2);
+    const norm = (maxV === minV) ? 0.5 : (v - minV) / span;
+    const y = (rectH - padY) - norm * (rectH - padY * 2);
+    return [x, y];
+  });
+
+  const pts = toPoints(series);
+  ctx.beginPath();
+  ctx.moveTo(padX, rectH - 2);
+  pts.forEach(([x, y]) => ctx.lineTo(x, y));
+  ctx.lineTo(rectW - padX, rectH - 2);
+  ctx.closePath();
+  ctx.globalAlpha = 0.16;
+  ctx.fillStyle = strokeColor;
+  ctx.fill();
+  ctx.globalAlpha = 1.0;
+
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => {
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.strokeStyle = strokeColor;
+  ctx.lineWidth = 2;
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.stroke();
+
+  if (secSeries.length) {
+    const secPts = toPoints(secSeries);
+    ctx.beginPath();
+    secPts.forEach(([x, y], i) => {
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.strokeStyle = secondaryColor;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 3]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
+function renderLatencyHistogramBars(containerEl, buckets) {
+  if (!containerEl) return;
+  const arr = Array.isArray(buckets) ? buckets : [];
+  if (!arr.length || arr.every((b) => Number(b.count || 0) === 0)) {
+    containerEl.innerHTML = `<span style="font-family:var(--font-mono); font-size:10.5px; color:var(--muted);">No latency samples yet</span>`;
+    return;
+  }
+  const maxC = Math.max(1, ...arr.map((b) => Number(b.count || 0)));
+  const colsHtml = arr.map((b, i) => {
+    const cnt = Number(b.count || 0);
+    const pct = cnt > 0 ? Math.max(14, Math.round((cnt / maxC) * 100)) : 6;
+    const warnCls = i >= arr.length - 1 && cnt > 0 ? " warn" : "";
+    const op = cnt > 0 ? "0.9" : "0.22";
+    const lbl = String(b.label || "");
+    return `
+      <div class="telem-hist-col" title="${escapeHtml(lbl)}: ${cnt} run(s)">
+        <div class="telem-hist-bar${warnCls}" style="height:${pct}%; opacity:${op};"></div>
+        <span class="telem-hist-lbl">${escapeHtml(lbl)}</span>
+      </div>
+    `;
+  }).join("");
+  containerEl.innerHTML = `<div class="telem-hist-wrap">${colsHtml}</div>`;
+}
+
+async function loadLiveTelemetry(force = false) {
+  try {
+    const res = await fetch(`/api/telemetry/live?force=${force ? "1" : "0"}`);
+    if (!res.ok) return;
+    const d = await res.json();
+    const cur = d.current || {};
+    const hist = Array.isArray(d.history) ? d.history : [];
+    const tp = d.throughput || {};
+    const lat = d.latency || {};
+
+    const devPill = document.getElementById("telem-device-pill");
+    const livePill = document.getElementById("telem-live-pill");
+    if (devPill) devPill.textContent = `${cur.device_name || "Host CPU"} (${String(cur.vendor || "cpu").toUpperCase()})`;
+    if (livePill) livePill.textContent = `Sample: ${cur.ts || "--"}`;
+
+    const vramPct = Number(cur.vram_pct || 0);
+    const vramPctEl = document.getElementById("telem-vram-pct");
+    const vramBarEl = document.getElementById("telem-vram-bar");
+    const vramSubEl = document.getElementById("telem-vram-sub");
+    if (vramPctEl) vramPctEl.textContent = `${vramPct.toFixed(1)}%`;
+    if (vramBarEl) {
+      vramBarEl.style.width = `${Math.max(0, Math.min(100, vramPct))}%`;
+      vramBarEl.classList.toggle("warn", vramPct >= 82);
+    }
+    if (vramSubEl) {
+      vramSubEl.textContent = `${Number(cur.used_vram_mb || 0)} / ${Number(cur.total_vram_mb || 0)} MB · Free: ${Number(cur.free_vram_mb || 0)} MB`;
+    }
+
+    const loadPct = Number(cur.utilization_pct || 0);
+    const loadPctEl = document.getElementById("telem-load-pct");
+    const loadBarEl = document.getElementById("telem-load-bar");
+    const loadSubEl = document.getElementById("telem-load-sub");
+    if (loadPctEl) loadPctEl.textContent = `${loadPct.toFixed(1)}%`;
+    if (loadBarEl) {
+      loadBarEl.style.width = `${Math.max(0, Math.min(100, loadPct))}%`;
+      loadBarEl.classList.toggle("warn", loadPct >= 85 || (cur.temperature_c != null && Number(cur.temperature_c) >= 78));
+    }
+    if (loadSubEl) {
+      const tempTxt = cur.temperature_c != null ? `${Number(cur.temperature_c).toFixed(0)} °C` : "-- °C";
+      const pwrTxt = cur.power_watts != null ? `${Number(cur.power_watts).toFixed(1)} W` : "-- W";
+      loadSubEl.textContent = `Temp: ${tempTxt} · Power: ${pwrTxt} · Host RAM: ${Number(cur.system_ram_used_pct || 0).toFixed(1)}%`;
+    }
+
+    const gpuMetaEl = document.getElementById("telem-gpu-spark-meta");
+    const gpuBox = document.getElementById("telem-spark-gpu");
+    if (gpuMetaEl) gpuMetaEl.textContent = `${hist.length} sample(s) · VRAM ${vramPct.toFixed(0)}% · Load ${loadPct.toFixed(0)}%`;
+    if (gpuBox) {
+      const sparkVals = hist.map((x) => Number(cur.total_vram_mb > 0 ? x.vram_pct : x.ram_used_pct || 0));
+      const loadVals = hist.map((x) => Number(x.utilization_pct || 0));
+      renderSparklineCanvas(gpuBox, sparkVals, "#818CF8", "Collecting hardware samples...", loadVals, "#38BDF8");
+    }
+
+    const tpsMetaEl = document.getElementById("telem-tps-meta");
+    const tpsBox = document.getElementById("telem-spark-tps");
+    if (tpsMetaEl) tpsMetaEl.textContent = `avg ${Number(tp.avg_tps || 0).toFixed(1)} · peak ${Number(tp.peak_tps || 0).toFixed(1)}`;
+    if (tpsBox) {
+      renderSparklineCanvas(tpsBox, tp.tps_series || [], "#34D399", "Run a chat turn to chart tok/s");
+    }
+
+    const latPctEl = document.getElementById("telem-lat-percentiles");
+    const latBox = document.getElementById("telem-spark-lat");
+    if (latPctEl) {
+      latPctEl.textContent = `p50 ${formatLedgerLatency(lat.p50_ms || 0)} · p95 ${formatLedgerLatency(lat.p95_ms || 0)} · p99 ${formatLedgerLatency(lat.p99_ms || 0)}`;
+    }
+    if (latBox) {
+      renderLatencyHistogramBars(latBox, lat.buckets || []);
+    }
+  } catch (_) {}
+}
+
+let cachedDevCloudStatus = null;
+
+async function loadDevCloudStatus() {
+  try {
+    const res = await fetch("/api/devcloud/status");
+    if (!res.ok) return;
+    const d = await res.json();
+    cachedDevCloudStatus = d;
+    const tunPill = document.getElementById("dc-tunnel-pill");
+    const sshPill = document.getElementById("dc-ssh-pill");
+    const specEl = document.getElementById("dc-spec-line");
+    const modEl = document.getElementById("dc-models-line");
+    if (tunPill) {
+      tunPill.textContent = d.tunnel_active ? "Tunnel :8000 CONNECTED" : "Tunnel :8000 STANDBY";
+      tunPill.style.borderColor = d.tunnel_active ? "rgba(52, 211, 153, 0.55)" : "var(--border)";
+    }
+    if (sshPill) {
+      if (!d.ssh_binary_found) sshPill.textContent = "SSH Client MISSING";
+      else sshPill.textContent = d.ssh_key_ready ? "SSH Pubkey READY" : "SSH Pubkey MISSING";
+    }
+    if (specEl && d.droplet_spec) {
+      specEl.textContent = `Spec: ${d.droplet_spec.size} (${d.droplet_spec.vram_gb} GB HBM3) · Image: ${d.droplet_spec.image} · Region: ${d.droplet_spec.region}`;
+    }
+    if (modEl) {
+      const mods = Array.isArray(d.remote_models) ? d.remote_models : [];
+      modEl.textContent = mods.length
+        ? `Live MI300X Models on :8000 -> ${mods.join(", ")}`
+        : `Standby — run ${d.connect_cmd || "./scripts/connect_amd_devcloud.sh <DROPLET_IP>"} to forward MI300X vLLM (:8000).`;
+    }
+  } catch (_) {}
+}
+
+function copyDevCloudCmd() {
+  const cmd = cachedDevCloudStatus?.connect_cmd || "./scripts/connect_amd_devcloud.sh <DROPLET_IP> Qwen/Qwen2.5-72B-Instruct";
+  copyToClipboard(cmd);
+}
+
+function copyDevCloudPubkey() {
+  const key = cachedDevCloudStatus?.ssh_pubkey || "";
+  if (!key) {
+    showToast("No ~/.ssh/id_ed25519.pub found yet (run ssh-keygen -t ed25519)");
+    return;
+  }
+  copyToClipboard(key);
+}
+
+let lastLedgerRuns = [];
+let ledgerDemoMode = false;
+
+function getLedgerActiveRuns() {
+  const demoRuns = [
+    {
+      op_id: "op-demo-01",
+      objective: "Evaluate d3 intent routing & GPU headroom",
+      intent: "architecture",
+      intent_confidence: 0.94,
+      executed_target: "cloud:DeepSeek-V4.1-Flash",
+      model_used: "DeepSeek-V4.1-Flash",
+      fallback_chain: ["groq:llama-3.3-70b-versatile", "gemini:gemini-3.5-flash-lite"],
+      rationale: "Frank-v1 classified architecture reasoning (94% conf); selected free AMD Token Lab tier with 0 MB local VRAM impact.",
+      hardware_guard: "0 MB VRAM · Cap $0.00",
+      status: "COMPLETE",
+      latency_ms: 412,
+      output_preview: "Architecture review complete: d3 routed 100% of heavy context off RTX 3070 (0 MB compute VRAM), preserving 6,172 MB free.",
+      reasoning_trace: "1. Frank-v1 intent='architecture' (94.0% conf)\n2. Guard=0 MB VRAM · Cap $0.00\n3. Dispatched -> cloud:DeepSeek-V4.1-Flash (412 ms)",
+      artifacts: [
+        { type: "plan", label: "Plan op-demo-01", detail: "architecture -> cloud:DeepSeek-V4.1-Flash" },
+        { type: "trace", label: "0 MB Local VRAM", detail: "Cloud offload verified" },
+      ],
+    },
+    {
+      op_id: "op-demo-02",
+      objective: "Generate 768d CPU embeddings via local Ollama",
+      intent: "embeddings",
+      intent_confidence: 0.99,
+      executed_target: "ollama:nomic-embed-text",
+      model_used: "nomic-embed-text",
+      fallback_chain: ["studio:hash_768d"],
+      rationale: "Local vector indexing pinned to CPU (`num_gpu=0`) to preserve 100% of RX 7600 XT VRAM for inference.",
+      hardware_guard: "num_gpu=0 · 0 MB VRAM",
+      status: "COMPLETE",
+      latency_ms: 19,
+      output_preview: "Generated 768-dim L2-normalized embedding vector in 19 ms on CPU (`num_gpu=0`, 0 MB VRAM delta).",
+      reasoning_trace: "1. /v1/embeddings -> nomic-embed-text\n2. Enforced num_gpu=0, num_thread=4\n3. Returned 768d vector",
+      artifacts: [{ type: "embedding", label: "768d CPU Vector", detail: "ollama:nomic-embed-text" }],
+    },
+    {
+      op_id: "op-demo-03",
+      objective: "Run hardware audit & thermal ceiling check",
+      intent: "vram_reclaim",
+      intent_confidence: 0.96,
+      executed_target: "studio:frank",
+      model_used: "Frank-v1",
+      fallback_chain: [],
+      rationale: "Read-only system telemetry executed in-process on CPU gate without invoking external model providers.",
+      hardware_guard: "Read-Only Telemetry",
+      status: "COMPLETE",
+      latency_ms: 0.3,
+      output_preview: "Hardware audit nominal: VRAM headroom healthy, thermal ceiling < 78C, compute VRAM leak = 0.0 MB.",
+      reasoning_trace: "1. Frank-v1 classified vram_reclaim (96% conf)\n2. In-process CPU audit in 0.3 ms",
+      artifacts: [{ type: "telemetry", label: "GPU + RAM Snapshot", detail: "0.0 MB compute VRAM" }],
+    },
+    {
+      op_id: "op-demo-04",
+      objective: "Fence WSL2 background sidecar to 4 Ryzen threads",
+      intent: "wsl_pin",
+      intent_confidence: 0.91,
+      executed_target: "plugin:fabric.pin_wsl",
+      model_used: "fabric.pin_wsl",
+      fallback_chain: ["studio:frank"],
+      rationale: "Declarative plugin pack paused at zero-arbitrary-exec approval gate pending operator confirmation.",
+      hardware_guard: "Approval Required",
+      status: "APPROVAL_REQUIRED",
+      latency_ms: 0,
+      output_preview: "Awaiting operator approval to update ~/.wslconfig [wsl2] processors=4 (with .wslconfig.bak backup).",
+      reasoning_trace: "1. DeclarativePluginLoader policy check\n2. require_human_approval=true -> paused safely",
+      artifacts: [{ type: "policy", label: "Approval Gate", detail: "fabric.pin_wsl" }],
+    },
+    {
+      op_id: "op-demo-05",
+      objective: "Test 402 billing failover & slow-outlier guard",
+      intent: "fast_code",
+      intent_confidence: 0.89,
+      executed_target: "groq:llama-3.3-70b-versatile",
+      model_used: "llama-3.3-70b-versatile",
+      fallback_chain: ["nvidia:deepseek-r1", "gemini:gemini-3.5-flash-lite"],
+      rationale: "Primary endpoint returned HTTP 402 pre-paid credit exhaustion; tripped circuit breaker and flagged latency outlier.",
+      hardware_guard: "Cooldown Skip · Failover OK",
+      status: "FAILED",
+      latency_ms: 42100,
+      output_preview: "[HTTP 402] Provider credit exhaustion detected; circuit breaker opened & cooldown recorded.",
+      reasoning_trace: "1. Primary call returned HTTP 402\n2. CooldownRing recorded 600s skip\n3. Latency outlier (>=10s) flagged",
+      artifacts: [{ type: "breaker", label: "Breaker Tripped", detail: "HTTP 402 Cooldown" }],
+    },
+  ];
+  return ledgerDemoMode ? demoRuns : lastLedgerRuns;
+}
+
+function getLedgerStatusClass(st) {
+  const s = String(st || "").toUpperCase();
+  if (s.includes("FAIL") || s.includes("ERR")) return "status-failed";
+  if (s.includes("RUN")) return "status-running";
+  if (s.includes("APPROV")) return "status-approval";
+  return "status-complete";
+}
+
+function toggleLedgerDemoMode() {
+  ledgerDemoMode = !ledgerDemoMode;
+  const btn = document.getElementById("btn-ledger-demo");
+  if (btn) {
+    btn.textContent = ledgerDemoMode ? "Demo Safe: ON" : "Demo Safe: OFF";
+    btn.classList.toggle("active", ledgerDemoMode);
+  }
+  renderOperationsLedger();
+}
+
+function renderLedgerArtifactPills(runObj, sessionSummary = null) {
+  const artArr = Array.isArray(runObj?.artifacts) ? runObj.artifacts.slice() : [];
+  if (sessionSummary && typeof sessionSummary.message_count === "number") {
+    artArr.push({
+      type: "thread",
+      label: `${sessionSummary.message_count} msg(s) · ${(sessionSummary.sent_files || []).length} file(s)`,
+      detail: sessionSummary.session?.title || runObj?.session_id || "",
+    });
+  }
+  if (!artArr.length) {
+    return `<span style="color:var(--muted); font-size:11px;">No attached file/session artifacts</span>`;
+  }
+  return artArr.map((a) => `<span class="branch-pill" title="${escapeHtml(String(a.detail || ""))}">${escapeHtml(String(a.type || "artifact"))}: ${escapeHtml(String(a.label || ""))}</span>`).join("");
+}
+
+async function toggleLedgerRowDetail(idx) {
+  const row = document.getElementById(`ledger-detail-${idx}`);
+  if (!row) return;
+  const opened = row.classList.toggle("open");
+  if (!opened || ledgerDemoMode) return;
+  const runs = getLedgerActiveRuns();
+  const r = runs[idx];
+  if (!r || !r.op_id || r._hydrated) return;
+  try {
+    const res = await fetch(`/api/ops/run/${encodeURIComponent(r.op_id)}`);
+    if (!res.ok) return;
+    const d = await res.json();
+    if (d.run) {
+      Object.assign(r, d.run, { _hydrated: true, _session_summary: d.session_summary || null });
+      const outEl = document.getElementById(`ledger-out-${idx}`);
+      const trEl = document.getElementById(`ledger-trace-${idx}`);
+      const artEl = document.getElementById(`ledger-artifacts-${idx}`);
+      if (outEl) outEl.textContent = r.output_preview || "(No captured output preview for this run)";
+      if (trEl) trEl.textContent = r.reasoning_trace || r.rationale || "(No trace logged)";
+      if (artEl) artEl.innerHTML = renderLedgerArtifactPills(r, d.session_summary || null);
+    }
+  } catch (_) {}
+}
+
+function copyLedgerOutput(idx) {
+  const runs = getLedgerActiveRuns();
+  const r = runs[idx];
+  if (!r) return;
+  copyToClipboard(r.output_preview || r.rationale || r.objective || "");
+}
+
+function openLedgerSession(idx) {
+  const runs = getLedgerActiveRuns();
+  const r = runs[idx];
+  if (!r || !r.session_id) return;
+  switchStageView("ops");
+  if (typeof openSession === "function") {
+    openSession(r.session_id);
+  }
+}
+
+async function dispatchLiveOperation(dryRun = false, overrideIdx = null) {
+  const runs = getLedgerActiveRuns();
+  const inputEl = document.getElementById("ops-live-objective");
+  const execModelEl = document.getElementById("ops-exec-model");
+  const resEl = document.getElementById("ops-live-result");
+  const objective = (overrideIdx !== null && runs[overrideIdx])
+    ? String(runs[overrideIdx].objective || "").trim()
+    : String(inputEl?.value || "").trim();
+  const executeModel = Boolean(execModelEl?.checked) && !Boolean(dryRun);
+  if (!objective) {
+    showToast("Enter an operational objective to dispatch");
+    return;
+  }
+  if (resEl) {
+    resEl.style.display = "block";
+    resEl.textContent = dryRun
+      ? "Planning dry-run..."
+      : (executeModel ? "Executing live routed model via Control Plane..." : "Executing live operation via Frank-v1 + Control Plane...");
+  }
+  try {
+    const res = await fetch("/api/ops/dispatch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ objective, dry_run: Boolean(dryRun), execute_model: executeModel }),
+    });
+    const d = await res.json();
+    if (!res.ok) {
+      if (resEl) resEl.textContent = d.error || "Operation dispatch failed";
+      showToast(d.error || "Dispatch failed");
+      return;
+    }
+    if (resEl) {
+      const traceText = String(d.reasoning_trace || "");
+      resEl.innerHTML = `
+        <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+          <strong>${escapeHtml(d.op_id || d.plan?.op_id || "op")} · ${escapeHtml(d.executed_target || "studio:frank")}</strong>
+          <span class="branch-pill">${escapeHtml(d.status || "COMPLETE")} · ${escapeHtml(formatLedgerLatency(d.latency_ms || 0))}</span>
+        </div>
+        <pre class="ledger-artifact-pre">${escapeHtml(typeof d.content === "string" ? d.content : JSON.stringify(d.content, null, 2))}</pre>
+        ${traceText ? `<div style="margin-top:6px;"><span class="cc-kpi-k">Trace</span><pre class="ledger-artifact-pre" style="margin-top:4px;">${escapeHtml(traceText)}</pre></div>` : ""}
+        <div class="ledger-artifact-pills" style="margin-top:6px;">${renderLedgerArtifactPills(d)}</div>
+      `;
+    }
+    if (overrideIdx === null && inputEl) inputEl.value = "";
+    showToast(`${dryRun ? "Planned" : "Executed"} ${d.op_id || "operation"}`);
+    await loadControlCentre();
+  } catch (_) {
+    if (resEl) resEl.textContent = "Dispatch request failed";
+  }
+}
+
+function formatLedgerLatency(ms) {
+  const n = Number(ms || 0);
+  if (!Number.isFinite(n) || n <= 0) return "0 ms";
+  if (n < 1) return `${n.toFixed(2)} ms`;
+  if (n < 1000) return `${Math.round(n)} ms`;
+  if (n < 60000) return `${(n / 1000).toFixed(1)}s`;
+  const mins = Math.floor(n / 60000);
+  const secs = Math.round((n % 60000) / 1000);
+  return `${mins}m ${secs}s`;
+}
+
+function renderOperationsLedger() {
+  const lBody = document.getElementById("cc-ledger-body");
+  if (!lBody) return;
+  const runs = getLedgerActiveRuns();
+  if (!runs.length) {
+    lBody.innerHTML = `<tr><td colspan="7" style="color:var(--muted);">No dispatched operations logged yet.</td></tr>`;
+    return;
+  }
+  lBody.innerHTML = runs.map((r, idx) => {
+    const st = String(r.status || "COMPLETE");
+    const stCls = getLedgerStatusClass(st);
+    const latMs = Number(r.latency_ms || 0);
+    const latTxt = formatLedgerLatency(latMs);
+    const isSlow = latMs >= 10000;
+    const latHtml = isSlow
+      ? `<span class="latency-outlier" title="Slow execution outlier (>=10s)">${escapeHtml(latTxt)}</span>`
+      : escapeHtml(latTxt);
+    const targetLabel = String(r.executed_target || "auto");
+    const intentLabel = String(r.intent || "n/a");
+    const guardLabel = String(r.hardware_guard || "nominal");
+    const whyTxt = String(r.rationale || `Frank-v1 routed '${intentLabel}' to ${targetLabel} under guard ${guardLabel}.`);
+    const altArr = Array.isArray(r.fallback_chain) ? r.fallback_chain : [];
+    const altTxt = altArr.length ? altArr.join(" -> ") : "None (direct / exhausted)";
+    const outPreview = String(r.output_preview || "(Click row or run live to inspect output preview)");
+    const traceTxt = String(r.reasoning_trace || whyTxt);
+    const artHtml = renderLedgerArtifactPills(r, r._session_summary || null);
+    const sessionBtn = r.session_id
+      ? `<button class="btn-mini" onclick="event.stopPropagation(); openLedgerSession(${idx})">Open Thread</button>`
+      : "";
+    return `
+      <tr class="ledger-row" onclick="toggleLedgerRowDetail(${idx})" title="Click to inspect full Glass Box decision record & artifacts">
+        <td>${escapeHtml(r.op_id)}</td>
+        <td>${escapeHtml(String(r.objective || "").slice(0, 48))}</td>
+        <td>${escapeHtml(intentLabel)}</td>
+        <td>${escapeHtml(targetLabel)}</td>
+        <td>${escapeHtml(guardLabel)}</td>
+        <td><span class="status-pill ${stCls}">${escapeHtml(st)}</span></td>
+        <td>${latHtml}</td>
+      </tr>
+      <tr class="ledger-detail-row" id="ledger-detail-${idx}">
+        <td colspan="7" style="padding:6px 8px 10px;">
+          <div class="ledger-detail-box">
+            <div class="route-graph" aria-label="Execution Route Graph">
+              <span class="route-node">Objective</span>
+              <span class="route-arrow">-&gt;</span>
+              <span class="route-node">Frank-v1 (${escapeHtml(intentLabel)})</span>
+              <span class="route-arrow">-&gt;</span>
+              <span class="route-node active">${escapeHtml(targetLabel)}</span>
+              <span class="route-arrow">-&gt;</span>
+              <span class="route-node">${escapeHtml(guardLabel)}</span>
+              <span class="route-arrow">-&gt;</span>
+              <span class="status-pill ${stCls}">${escapeHtml(st)}</span>
+            </div>
+            <div><span class="cc-kpi-k">User Objective</span><div style="color:var(--text); margin-top:2px;">${escapeHtml(r.objective || "(none)")}</div></div>
+            <div><span class="cc-kpi-k">Decision &amp; Model</span><div style="color:var(--text); margin-top:2px;">${escapeHtml(targetLabel)} (${escapeHtml(intentLabel)})</div></div>
+            <div><span class="cc-kpi-k">Why Selected</span><div style="color:var(--text-soft); margin-top:2px;">${escapeHtml(whyTxt)}</div></div>
+            <div><span class="cc-kpi-k">Alternatives Considered</span><div style="color:var(--muted); margin-top:2px; font-family:var(--font-mono); font-size:11px;">${escapeHtml(altTxt)}</div></div>
+            <div><span class="cc-kpi-k">Guard Policy</span><div style="color:var(--text-soft); margin-top:2px;">${escapeHtml(guardLabel)}</div></div>
+            <div><span class="cc-kpi-k">Cost &amp; Runtime</span><div style="color:var(--text-soft); margin-top:2px;">$0.00 / Grant · ${escapeHtml(latTxt)} · ${escapeHtml(st)}</div></div>
+            <div class="ledger-artifact-block">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span class="cc-kpi-k">Output Preview</span>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  ${sessionBtn}
+                  ${(!ledgerDemoMode && r.op_id) ? `<button class="btn-mini" onclick="event.stopPropagation(); inspectCapsuleInVault('${escapeHtml(r.op_id)}')">Verify Proof</button><button class="btn-mini" onclick="event.stopPropagation(); downloadCapsuleFile('${escapeHtml(r.op_id)}')">.jproof</button>` : ""}
+                  <button class="btn-mini" onclick="event.stopPropagation(); copyLedgerOutput(${idx})">Copy Output</button>
+                  <button class="btn-mini" onclick="event.stopPropagation(); dispatchLiveOperation(false, ${idx})">Re-run Live</button>
+                  <button class="btn-mini" onclick="event.stopPropagation(); dispatchLiveOperation(true, ${idx})">Dry-Run</button>
+                </div>
+              </div>
+              <pre class="ledger-artifact-pre" id="ledger-out-${idx}">${escapeHtml(outPreview)}</pre>
+            </div>
+            <div class="ledger-artifact-block">
+              <span class="cc-kpi-k">Execution Trace</span>
+              <pre class="ledger-artifact-pre" id="ledger-trace-${idx}">${escapeHtml(traceTxt)}</pre>
+            </div>
+            <div class="ledger-artifact-block">
+              <span class="cc-kpi-k">Artifacts &amp; Attached Context</span>
+              <div class="ledger-artifact-pills" id="ledger-artifacts-${idx}">${artHtml}</div>
+            </div>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join("");
+}
+
+let activeConnectorTab = "cursor";
+let cachedAcpManifest = null;
+
+async function loadAcpConnectorManifest() {
+  try {
+    const res = await fetch("/api/acp/manifest");
+    if (!res.ok) return;
+    cachedAcpManifest = await res.json();
+    if (activeConnectorTab === "zed_acp" || activeConnectorTab === "jetbrains_acp") {
+      renderConnectorSnippet(activeConnectorTab);
+    }
+  } catch (_) {}
+}
+
+function getConnectorSnippetText(kind) {
+  const base = window.location.origin || "http://127.0.0.1:7860";
+  if (kind === "zed_acp") {
+    const zedObj = cachedAcpManifest?.connectors?.zed_settings_json || {
+      agent_servers: {
+        "Jupiter Studio (Frank)": {
+          type: "custom",
+          command: "python",
+          args: ["-B", "src/memoryos/acp_stdio.py"],
+          env: { JUPITER_STUDIO_URL: base },
+        },
+      },
+    };
+    return (
+      "# 1. Zed Editor -> Command Palette -> 'zed: open settings file' (settings.json)\n" +
+      "# Native Agent Client Protocol (JSON-RPC 2.0 over stdio · $0.00 Glass Box)\n" +
+      JSON.stringify(zedObj, null, 2) + "\n\n" +
+      "# 2. Or launch via ACP Registry / uvx (registry/jupiter-frank/agent.json)\n" +
+      "uvx --from memoryos memoryos acp"
+    );
+  }
+  if (kind === "jetbrains_acp") {
+    const jbObj = cachedAcpManifest?.connectors?.jetbrains_acp_json || {
+      agent_servers: {
+        "Jupiter Studio (Frank)": {
+          command: "/absolute/path/to/python",
+          args: ["-B", "/absolute/path/to/memoryos/src/memoryos/acp_stdio.py"],
+          env: { JUPITER_STUDIO_URL: base },
+        },
+      },
+    };
+    return (
+      "# JetBrains IDEs -> AI Chat -> Add Custom Agent (~/.jetbrains/acp.json or %USERPROFILE%\\.jetbrains\\acp.json)\n" +
+      "# Tip: JetBrains GUI requires absolute executable paths (pre-filled automatically below when Studio is live)\n" +
+      JSON.stringify(jbObj, null, 2)
+    );
+  }
+  if (kind === "claude") {
+    return (
+      "# 1. Claude Code CLI (Anthropic /v1/messages Gateway)\n" +
+      "export ANTHROPIC_BASE_URL=\"" + base + "\"\n" +
+      "export ANTHROPIC_API_KEY=\"jupiter-local\"\n" +
+      "claude --model auto:d3\n\n" +
+      "# 2. Claude Desktop MCP (claude_desktop_config.json)\n" +
+      "{\n" +
+      "  \"mcpServers\": {\n" +
+      "    \"memoryos-jupiter\": {\n" +
+      "      \"command\": \"python\",\n" +
+      "      \"args\": [\"-B\", \"src/memoryos/mcp_stdio.py\"],\n" +
+      "      \"env\": { \"JUPITER_STUDIO_URL\": \"" + base + "\" }\n" +
+      "    }\n" +
+      "  }\n" +
+      "}"
+    );
+  }
+  if (kind === "openwebui") {
+    return (
+      "# Open WebUI -> Admin Panel -> Settings -> Connections\n" +
+      "OpenAI API URL:       " + base + "/v1\n" +
+      "OpenAI API Key:       jupiter-local\n" +
+      "Default Model ID:     auto:d3\n\n" +
+      "# Open WebUI -> Admin Panel -> Settings -> Documents (0 MB VRAM RAG)\n" +
+      "Embedding Engine:     OpenAI\n" +
+      "Embedding Base URL:   " + base + "/v1\n" +
+      "Embedding Model:      nomic-embed-text"
+    );
+  }
+  if (kind === "continue") {
+    return (
+      "# ~/.continue/config.yaml (VS Code / JetBrains)\n" +
+      "name: MemoryOS Jupiter Connector\n" +
+      "version: 1.0.0\n" +
+      "schema: v1\n" +
+      "models:\n" +
+      "  - name: Jupiter Auto (Frank-v1 + AMD/Groq)\n" +
+      "    provider: openai\n" +
+      "    model: auto:d3\n" +
+      "    apiBase: " + base + "/v1\n" +
+      "    apiKey: jupiter-local\n" +
+      "  - name: Jupiter Embeddings (0 MB VRAM CPU)\n" +
+      "    provider: openai\n" +
+      "    model: nomic-embed-text\n" +
+      "    apiBase: " + base + "/v1\n" +
+      "    apiKey: jupiter-local\n" +
+      "    roles: [embed]"
+    );
+  }
+  if (kind === "python") {
+    return (
+      "from openai import OpenAI\n\n" +
+      "client = OpenAI(base_url=\"" + base + "/v1\", api_key=\"jupiter-local\")\n\n" +
+      "# 1. Cost-aware chat (Frank-v1 -> AMD Token Lab / Groq / Ollama)\n" +
+      "chat = client.chat.completions.create(\n" +
+      "    model=\"auto:d3\",\n" +
+      "    messages=[{\"role\": \"user\", \"content\": \"Audit this function\"}]\n" +
+      ")\n" +
+      "print(chat.choices[0].message.content)\n\n" +
+      "# 2. Zero-VRAM CPU embeddings (/v1/embeddings)\n" +
+      "emb = client.embeddings.create(model=\"nomic-embed-text\", input=\"MemoryOS Sovereign Fabric\")\n" +
+      "print(len(emb.data[0].embedding))"
+    );
+  }
+  return (
+    "# 1. Cursor Settings -> Models -> OpenAI API Key & Base URL\n" +
+    "Override OpenAI Base URL:  " + base + "/v1\n" +
+    "OpenAI API Key:            jupiter-local\n" +
+    "Custom Model Name:         auto:d3\n\n" +
+    "# 2. Cursor MCP (.cursor/mcp.json)\n" +
+    "{\n" +
+    "  \"mcpServers\": {\n" +
+    "    \"memoryos-jupiter\": {\n" +
+    "      \"command\": \"python\",\n" +
+    "      \"args\": [\"-B\", \"src/memoryos/mcp_stdio.py\"],\n" +
+    "      \"env\": { \"JUPITER_STUDIO_URL\": \"" + base + "\" }\n" +
+    "    }\n" +
+    "  }\n" +
+    "}"
+  );
+}
+
+function renderConnectorSnippet(kind) {
+  activeConnectorTab = kind || "cursor";
+  const pre = document.getElementById("cc-connector-snippet");
+  if (pre) pre.textContent = getConnectorSnippetText(activeConnectorTab);
+}
+
+function selectConnectorTab(kind, btnEl) {
+  const wrap = document.getElementById("cc-connector-tabs");
+  if (wrap) {
+    Array.from(wrap.querySelectorAll("button")).forEach((b) => b.classList.remove("active"));
+  }
+  if (btnEl) btnEl.classList.add("active");
+  if ((kind === "zed_acp" || kind === "jetbrains_acp") && !cachedAcpManifest) {
+    loadAcpConnectorManifest();
+  }
+  renderConnectorSnippet(kind);
+}
+
+function copyConnectorSnippet() {
+  copyToClipboard(getConnectorSnippetText(activeConnectorTab));
+}
+
+async function loadFabricTelemetry(probeWsl = false) {
+  try {
+    const res = await fetch(`/api/fabric/status?probe_wsl=${probeWsl ? "1" : "0"}`);
+    if (!res.ok) return;
+    const d = await res.json();
+    const fp = d.footprint || {};
+    const side = d.sidecar || {};
+    const acc = d.accelerators || {};
+    const stor = d.storage || {};
+
+    const rssEl = document.getElementById("fab-rss-pill");
+    const vramEl = document.getElementById("fab-vram-pill");
+    const ramEl = document.getElementById("fab-sysram-pill");
+    const wslEl = document.getElementById("fab-wsl-pill");
+    const muxEl = document.getElementById("fab-mux-note");
+    const storBody = document.getElementById("fab-storage-body");
+    const recsEl = document.getElementById("fab-storage-recs");
+    const pinBtn = document.getElementById("btn-wsl-pin4");
+
+    if (rssEl) rssEl.textContent = `Studio RAM: ${Number(fp.process_rss_mb || 0).toFixed(1)} MB`;
+    if (vramEl) vramEl.textContent = `Compute VRAM: ${Number(fp.pid_compute_vram_mb || 0).toFixed(1)} MB`;
+    if (ramEl) ramEl.textContent = `Host Free: ${Math.round(Number(fp.system_ram_available_mb || 0))} / ${Math.round(Number(fp.system_ram_total_mb || 0))} MB`;
+    if (wslEl) {
+      const pinned = side.processors_pinned;
+      wslEl.textContent = pinned ? `WSL2: ${pinned}/${side.host_logical_threads || "?"} cores (${side.memory || "default"})` : `WSL2: unfenced/${side.host_logical_threads || "?"} cores`;
+    }
+    if (pinBtn) {
+      pinBtn.textContent = side.sidecar_fenced ? "WSL2 Fenced (4 Cores)" : "Fence WSL2 (4 Cores)";
+    }
+    if (muxEl) {
+      muxEl.textContent = acc.mux_hint || "Accelerator telemetry active.";
+    }
+    if (storBody) {
+      const vols = Array.isArray(stor.volumes) ? stor.volumes : [];
+      if (!vols.length) {
+        storBody.innerHTML = `<tr><td colspan="5" style="color:var(--muted);">No volumes reported.</td></tr>`;
+      } else {
+        storBody.innerHTML = vols.map((v) => `
+          <tr>
+            <td>${escapeHtml(v.mount)}</td>
+            <td>${escapeHtml(v.label)} (${escapeHtml(v.filesystem)})</td>
+            <td>${escapeHtml(v.tier_label)}</td>
+            <td>${Number(v.free_gb || 0).toFixed(1)} / ${Number(v.total_gb || 0).toFixed(1)} GB</td>
+            <td>${escapeHtml(v.recommended_role)}</td>
+          </tr>
+        `).join("");
+      }
+    }
+    if (recsEl) {
+      const recs = Array.isArray(stor.recommendations) ? stor.recommendations : [];
+      recsEl.textContent = recs.length ? `Placement Tips: ${recs.join(" | ")}` : `Active Caches -> OLLAMA_MODELS: ${stor.env_paths?.OLLAMA_MODELS || "default"} · HF_HOME: ${stor.env_paths?.HF_HOME || "default"}`;
+    }
+  } catch (_) {}
+}
+
+async function pinWslSidecar(procs = 4) {
+  try {
+    const res = await fetch("/api/fabric/wsl-pin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ processors: procs }),
+    });
+    const d = await res.json();
+    if (res.ok && d.ok) {
+      showToast(d.note || `Pinned .wslconfig processors=${procs}`);
+      loadFabricTelemetry(true);
+    } else {
+      showToast(d.error || "Could not update .wslconfig");
+    }
+  } catch (_) {
+    showToast("WSL2 pin request failed");
+  }
+}
+
+async function loadGatewayTelemetry() {
+  try {
+    const res = await fetch("/api/gateway/status");
+    if (!res.ok) return;
+    const d = await res.json();
+    const c = d.cache || {};
+    const cPill = document.getElementById("gw-cache-pill");
+    const tPill = document.getElementById("gw-tokens-pill");
+    const cdEl = document.getElementById("gw-cooldown-text");
+    const evBody = document.getElementById("gw-events-body");
+    if (cPill) cPill.textContent = `Cache: ${Number(c.hits || 0)} hits (${Number(c.entries || 0)} stored)`;
+    if (tPill) tPill.textContent = `${Number(c.tokens_saved || 0)} tok saved`;
+    if (cdEl) {
+      const cds = Array.isArray(d.cooldowns) ? d.cooldowns : [];
+      cdEl.textContent = cds.length ? cds.map((x) => `${x.provider} (${Math.round(Number(x.remaining_s || 0))}s)`).join(", ") : "None active";
+    }
+    if (evBody) {
+      const evs = Array.isArray(d.recent_events) ? d.recent_events : [];
+      if (!evs.length) {
+        evBody.innerHTML = `<tr><td colspan="5" style="color:var(--muted);">No /v1 gateway calls logged yet.</td></tr>`;
+      } else {
+        evBody.innerHTML = evs.map((ev) => {
+          const flags = [ev.cache_hit ? "CACHE $0" : "", ev.degraded ? "DEGRADED FAILOVER" : "NOMINAL"].filter(Boolean).join(" · ");
+          return `
             <tr>
-              <td>${escapeHtml(r.op_id)}</td>
-              <td>${escapeHtml(String(r.objective || "").slice(0, 48))}</td>
-              <td>${escapeHtml(r.intent)}</td>
-              <td>${escapeHtml(r.executed_target)}</td>
-              <td>${escapeHtml(r.hardware_guard)}</td>
-              <td>${escapeHtml(r.status)}</td>
-              <td>${Math.round(Number(r.latency_ms || 0))} ms</td>
+              <td>${escapeHtml(ev.ts)}</td>
+              <td>${escapeHtml(ev.requested_model)}</td>
+              <td>${escapeHtml(ev.resolved_provider)}: ${escapeHtml(ev.resolved_model)}</td>
+              <td>${escapeHtml(flags)}</td>
+              <td>${Number(ev.latency_ms || 0).toFixed(1)} ms</td>
             </tr>
-          `).join("");
-        }
+          `;
+        }).join("");
       }
     }
   } catch (_) {}
+}
+
+async function clearGatewayCache() {
+  try {
+    const res = await fetch("/api/gateway/cache/clear", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    const d = await res.json();
+    showToast(`Cleared ${Number(d.cleared || 0)} cached gateway responses`);
+    loadGatewayTelemetry();
+  } catch (_) {}
+}
+
+async function loadOsResources() {
+  try {
+    const res = await fetch("/api/fabric/resources");
+    if (!res.ok) return;
+    const d = await res.json();
+    const pill = document.getElementById("win-res-reclaim-pill");
+    const tbody = document.getElementById("cc-win-resources-body");
+    if (pill) pill.textContent = `Reclaimable: ${Number(d.reclaimable_ram_mb || 0).toFixed(1)} MB`;
+    if (tbody) {
+      const targets = Array.isArray(d.targets) ? d.targets : [];
+      tbody.innerHTML = "";
+      targets.forEach((t) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td>${escapeHtml(t.label)}</td><td>${escapeHtml(t.detail)}</td><td></td>`;
+        const btn = document.createElement("button");
+        btn.className = "btn-mini";
+        btn.style.padding = "2px 8px";
+        btn.textContent = t.running ? "Suspend" : "Quiet";
+        btn.disabled = !t.running;
+        btn.onclick = () => shedOsResource(t.id);
+        tr.lastElementChild.appendChild(btn);
+        tbody.appendChild(tr);
+      });
+    }
+  } catch (_) {}
+}
+
+async function shedOsResource(targetId) {
+  try {
+    const res = await fetch("/api/fabric/resources/shed", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ targets: [targetId] }),
+    });
+    const d = await res.json();
+    if (res.ok && d.ok) {
+      showToast(`Shed ${targetId}: reclaimed ${Number(d.ram_freed_mb || 0)} MB RAM · ${Number(d.vram_freed_mb || 0)} MB VRAM`);
+      loadOsResources();
+      loadFabricTelemetry(false);
+    } else {
+      showToast(d.error || "Resource shed failed");
+    }
+  } catch (_) {
+    showToast("Resource shed request failed");
+  }
 }
 
 async function verifyControlLedger() {
@@ -4183,16 +6473,28 @@ function formatRelativeIso(iso) {
   }
 }
 
+let initialSessionRestored = false;
 async function loadSessions() {
   const listEl = document.getElementById("session-list");
   if (!listEl) return;
   try {
     const res = await fetch("/api/sessions");
     const data = await res.json();
+    if (Array.isArray(data.sent_files)) {
+      renderSentFilesArchive(data.sent_files);
+    }
     const sessions = Array.isArray(data.sessions) ? data.sessions : [];
     if (!sessions.length) {
       listEl.innerHTML = `<div style="padding:18px 10px; color:var(--muted); font-size:12px;">No saved sessions yet. Send a prompt to begin a persistent thread.</div>`;
       return;
+    }
+    if (!initialSessionRestored) {
+      initialSessionRestored = true;
+      const savedSid = localStorage.getItem("jupiter_studio_active_session");
+      if (savedSid && !activeSessionId && sessions.some((s) => s.id === savedSid)) {
+        openSession(savedSid);
+        return;
+      }
     }
     listEl.innerHTML = sessions.map((s) => {
       const isAct = s.id === activeSessionId;
@@ -4253,26 +6555,42 @@ function dismissEmptyState() {
   if (empty) empty.remove();
 }
 
-function appendUserMessageEl(text, extraHtml = "") {
+function appendUserMessageEl(text, extraHtml = "", createdAt = "") {
   dismissEmptyState();
   const inner = document.getElementById("thread-inner");
   const uMsg = document.createElement("div");
   uMsg.className = "msg user";
-  uMsg.innerHTML = `<div>${escapeHtml(text).replace(/\n/g, "<br/>")}</div>${extraHtml}`;
+  const timeStr = formatClockTime(createdAt);
+  uMsg.innerHTML = `
+    <div class="msg-head">
+      <span class="meta-tag" style="color:var(--text);">YOU</span>
+      <div style="display:flex; gap:8px; align-items:center;">
+        ${timeStr ? `<span class="msg-time">${escapeHtml(timeStr)}</span>` : ""}
+        <button class="msg-copy-btn" data-role="copy-user">Copy</button>
+      </div>
+    </div>
+    <div class="md-body">${renderMarkdown(text || "")}</div>
+    ${extraHtml}
+  `;
+  const copyBtn = uMsg.querySelector('[data-role="copy-user"]');
+  if (copyBtn) copyBtn.onclick = () => copyToClipboard(text || "");
   inner.appendChild(uMsg);
   scrollThreadBottom();
   return uMsg;
 }
 
-function appendAssistantMessageEl(metaLabel, metaClass = "meta-cloud") {
+function appendAssistantMessageEl(metaLabel, metaClass = "meta-cloud", createdAt = "") {
   dismissEmptyState();
   const inner = document.getElementById("thread-inner");
   const aMsg = document.createElement("div");
   aMsg.className = "msg assistant";
+  const timeStr = formatClockTime(createdAt);
   aMsg.innerHTML = `
     <div class="msg-head">
-      <span class="meta-tag ${metaClass}" data-role="meta">${escapeHtml(metaLabel)}</span>
+      <span class="meta-tag ${metaClass}" data-role="meta">${escapeHtml(formatMetaLabelDisplay(metaLabel))}</span>
       <div style="display:flex; gap:6px; align-items:center;">
+        ${timeStr ? `<span class="msg-time" data-role="time">${escapeHtml(timeStr)}</span>` : `<span class="msg-time" data-role="time"></span>`}
+        <button class="msg-copy-btn" data-role="proof" style="display:none;" title="Inspect &amp; verify cryptographic Proof Capsule in Carbon Vault">Proof</button>
         <button class="msg-copy-btn" data-role="speak" onclick="speakAssistantEl(this)">Speak</button>
         <button class="msg-copy-btn" data-role="copy" style="display:none;">Copy</button>
       </div>
@@ -4334,6 +6652,7 @@ async function openSession(sid) {
     if (!res.ok) throw new Error("Failed to load session");
     const data = await res.json();
     activeSessionId = sid;
+    try { localStorage.setItem("jupiter_studio_active_session", sid); } catch (_) {}
     chatHistory = [];
     const inner = document.getElementById("thread-inner");
     inner.innerHTML = "";
@@ -4343,10 +6662,12 @@ async function openSession(sid) {
     } else {
       for (const m of msgs) {
         if (m.role === "user") {
-          appendUserMessageEl(m.content || "");
+          const filesHtml = renderSentFilePillsFromMeta(m.meta_label || "");
+          appendUserMessageEl(m.content || "", filesHtml, m.created_at || "");
           chatHistory.push({ role: "user", content: m.content || "" });
         } else {
-          const aMsg = appendAssistantMessageEl(m.meta_label || "Restored Reply", "meta-cloud");
+          const isErr = String(m.meta_label || "").startsWith("ERROR");
+          const aMsg = appendAssistantMessageEl(m.meta_label || "Restored Reply", isErr ? "meta-error" : "meta-cloud", m.created_at || "");
           const rBox = aMsg.querySelector('[data-role="reasoning-box"]');
           const rBody = aMsg.querySelector('[data-role="reasoning-content"]');
           const cEl = aMsg.querySelector('[data-role="content"]');
@@ -4381,6 +6702,7 @@ async function openSession(sid) {
 async function newSession() {
   stopGeneration();
   activeSessionId = null;
+  try { localStorage.removeItem("jupiter_studio_active_session"); } catch (_) {}
   chatHistory = [];
   clearThreadDom();
   loadSessions();
@@ -4514,6 +6836,7 @@ function updateModelRunHelper() {
       "openai:": ["openai", "OPENAI_API_KEY"],
       "gemini:": ["gemini", "GEMINI_API_KEY"],
       "groq:": ["groq", "GROQ_API_KEY"],
+      "mistral:": ["mistral", "MISTRAL_API_KEY"],
       "openrouter:": ["openrouter", "OPENROUTER_API_KEY"],
       "cerebras:": ["cerebras", "CEREBRAS_API_KEY"],
       "nv:": ["nv", "NVIDIA_API_KEY"],
@@ -4584,13 +6907,13 @@ async function loadModels(verifyKeys = false) {
     }
     syncCloudOptGroup("opt-tokenlab", p.cloud, "AMD Token Lab Cloud", "TOKENLAB_API_KEY");
     syncCloudOptGroup("opt-openai", p.openai, "OpenAI Cloud", "OPENAI_API_KEY");
-    syncCloudOptGroup("opt-gemini", p.gemini, "Google Gemini API", "GEMINI_API_KEY");
-    syncCloudOptGroup("opt-nvidia", p.nv, "NVIDIA NIM / Brev Cloud", "NVIDIA_API_KEY");
+    syncCloudOptGroup("opt-gemini", p.gemini, "Google Gemini Free API", "GEMINI_API_KEY");
+    syncCloudOptGroup("opt-nvidia", p.nv, "NVIDIA NIM Free Cloud", "NVIDIA_API_KEY");
     syncCloudOptGroup("opt-digitalocean", p.do, "DigitalOcean MI300X", "DO_MODEL_ACCESS_KEY");
-    syncCloudOptGroup("opt-hf", p.hf, "Hugging Face Cloud", "HF_TOKEN");
-    syncCloudOptGroup("opt-groq", p.groq, "Groq Cloud", "GROQ_API_KEY");
-    syncCloudOptGroup("opt-openrouter", p.openrouter, "OpenRouter Cloud", "OPENROUTER_API_KEY");
-    syncCloudOptGroup("opt-cerebras", p.cerebras, "Cerebras Cloud", "CEREBRAS_API_KEY");
+    syncCloudOptGroup("opt-groq", p.groq, "Groq Free LPU Cloud", "GROQ_API_KEY");
+    syncCloudOptGroup("opt-mistral", p.mistral, "Mistral Cloud", "MISTRAL_API_KEY");
+    syncCloudOptGroup("opt-openrouter", p.openrouter, "OpenRouter Free Models", "OPENROUTER_API_KEY");
+    syncCloudOptGroup("opt-cerebras", p.cerebras, "Cerebras Free Cloud", "CEREBRAS_API_KEY");
 
     const optLemonade = document.getElementById("opt-lemonade");
     if (optLemonade && p.lemonade) {
@@ -4647,13 +6970,30 @@ async function loadModels(verifyKeys = false) {
     }
     const optSpark = document.getElementById("opt-spark");
     if (optSpark) {
+      const vModels = Array.isArray(data.vllm_installed) ? data.vllm_installed : [];
       const sparkReady = Boolean((p.vllm && p.vllm.ready) || (p.flare && p.flare.ready));
-      optSpark.label = `DGX Spark / GB10 Local ${sparkReady ? "[READY]" : "[OFFLINE]"}`;
+      optSpark.label = vModels.length
+        ? `DGX Spark / MI300X Tunnel (:8000 · ${vModels.length} Live)`
+        : `DGX Spark / GB10 Local ${sparkReady ? "[READY]" : "[OFFLINE]"}`;
+      if (vModels.length > 0) {
+        const existing = new Set(Array.from(optSpark.querySelectorAll("option")).map((o) => o.value));
+        vModels.forEach((mId) => {
+          const val = `vllm:${mId}`;
+          if (!existing.has(val)) {
+            const opt = document.createElement("option");
+            opt.value = val;
+            opt.textContent = `${mId} (vLLM :8000 Live)`;
+            optSpark.insertBefore(opt, optSpark.firstChild);
+          }
+        });
+      }
+      const vSet = new Set(vModels);
       Array.from(optSpark.querySelectorAll("option")).forEach((opt) => {
         if (opt.value.startsWith("ollama:")) {
           opt.disabled = !(p.ollama?.ready && hasOllamaModel(opt.value.slice("ollama:".length)));
         } else if (opt.value.startsWith("vllm:")) {
-          opt.disabled = !Boolean(p.vllm && p.vllm.ready);
+          const mid = opt.value.slice("vllm:".length);
+          opt.disabled = !(p.vllm && p.vllm.ready && (!vSet.size || vSet.has(mid)));
         } else if (opt.value.startsWith("flare:")) {
           opt.disabled = !Boolean(p.flare && p.flare.ready);
         }
@@ -4717,10 +7057,6 @@ async function loadStatus() {
     const optDO = document.getElementById("opt-digitalocean");
     if (optDO && data.cloud?.digitalocean_mi300x) {
       optDO.label = `DigitalOcean Serverless ${data.cloud.digitalocean_mi300x.configured ? "[READY]" : "[OFFLINE · Set Key]"}`;
-    }
-    const optHF = document.getElementById("opt-hf");
-    if (optHF && data.cloud?.huggingface) {
-      optHF.label = `Hugging Face Cloud ${data.cloud.huggingface.configured ? "[READY]" : "[OFFLINE · Set HF_TOKEN]"}`;
     }
   } catch (_) {}
 }
@@ -4932,11 +7268,16 @@ function getPaletteEntries() {
     });
   }
   entries.push({ label: "View: Operations Console", group: "Stage", action: () => switchStageView("ops") });
+  entries.push({ label: "View: Carbon Vault (Sovereign Proof Capsules, Ledger Gates & Zero-Trust Verifier)", group: "Stage", action: () => switchStageView("vault") });
+  entries.push({ label: "View: Wayback Time Machine (Old Site Media & Info Recovery)", group: "Stage", action: () => switchStageView("wayback") });
+  entries.push({ label: "Frank GitHub Issue Fixer & Public Glass Box Trust Receipts (.jtrust.json)", group: "Trust", action: () => { switchStageView("vault"); setTimeout(() => document.getElementById("if-issue-ref")?.focus(), 80); } });
+  entries.push({ label: "Connect Zed / JetBrains IDEs via ACP (Agent Client Protocol)", group: "ACP", action: () => { switchStageView("control"); setTimeout(() => { const b = document.querySelector('#cc-connector-tabs button[data-conn=\"zed_acp\"]'); selectConnectorTab("zed_acp", b); }, 80); } });
   entries.push({ label: "View: Cloud Video Studio (Analyze & Generate · 0 MB VRAM)", group: "Stage", action: () => switchStageView("video") });
   entries.push({ label: "View: Hugging Face Open-Weight Hub (8GB Fit & $0.00 GGUF)", group: "Stage", action: () => switchStageView("hf") });
   entries.push({ label: "View: Control Centre (Ledger, Breakers, Plugins)", group: "Stage", action: () => switchStageView("control") });
   entries.push({ label: "New Persistent Session", group: "Action", action: () => newSession() });
   entries.push({ label: "Toggle Dual Arena Mode", group: "Action", action: () => toggleDualArena() });
+  entries.push({ label: "Toggle Composer Ledger HITL Gate", group: "Action", action: () => toggleLedgerGateMode() });
   entries.push({ label: "Theme: LIGHT", group: "Theme", action: () => setStudioTheme("light") });
   entries.push({ label: "Theme: DARK", group: "Theme", action: () => setStudioTheme("dark") });
   entries.push({ label: "Theme: PURPLE GLASS (2030 CSS Showcase)", group: "Theme", action: () => setStudioTheme("purple") });
@@ -4998,6 +7339,736 @@ function useStarter(text) {
   autoGrowPrompt(inp);
   scheduleSpeculativeRadar();
   inp.focus();
+}
+
+let ledgerGateMode = false;
+let currentVaultStatus = null;
+let lastCleanCapsuleObj = null;
+
+function toggleLedgerGateMode() {
+  ledgerGateMode = !ledgerGateMode;
+  const btn = document.getElementById("btn-ledger-gate");
+  if (btn) btn.classList.toggle("gate-armed", ledgerGateMode);
+  showToast(ledgerGateMode ? "Ledger HITL Gate armed for Chat" : "Chat Ledger Gate disarmed");
+}
+
+function downloadCapsuleFile(opId) {
+  if (!opId) return;
+  window.open(`/api/capsules/${encodeURIComponent(opId)}/export?download=1`, "_blank", "noopener");
+}
+
+async function inspectCapsuleInVault(opId) {
+  if (!opId) return;
+  switchStageView("vault");
+  await loadCarbonVault();
+  await selectVaultCapsule(opId, true);
+}
+
+async function loadCarbonVault() {
+  try {
+    const res = await fetch("/api/capsules/status");
+    if (!res.ok) return;
+    const d = await res.json();
+    currentVaultStatus = d;
+
+    const totalEl = document.getElementById("cv-kpi-total");
+    const gatesEl = document.getElementById("cv-kpi-gates");
+    const drainedEl = document.getElementById("cv-kpi-drained");
+    const modeEl = document.getElementById("cv-kpi-drain-mode");
+    const weightsEl = document.getElementById("cv-kpi-weights");
+    const drainBadge = document.getElementById("cv-drain-badge");
+    const ledgerBadge = document.getElementById("cv-ledger-badge");
+    const drainBtn = document.getElementById("btn-cv-drain");
+
+    const isDraining = Boolean(d.drain?.draining);
+    if (totalEl) totalEl.textContent = String(Number(d.total_capsules || 0));
+    if (gatesEl) gatesEl.textContent = String(Number(d.awaiting_gate_count || 0));
+    if (drainedEl) drainedEl.textContent = String(Number(d.paused_drain_count || 0));
+    if (modeEl) modeEl.textContent = isDraining ? "DRAINING" : "ACTIVE";
+    if (weightsEl) {
+      const wSha = String(d.frank_weights?.weights_sha256 || "");
+      weightsEl.textContent = wSha ? `${wSha.slice(0, 10)}...` : "Frank-v1";
+      weightsEl.title = wSha ? `SHA-256: ${wSha} (${d.frank_weights?.param_count || 3246} float64 params)` : "";
+    }
+    if (drainBadge) {
+      drainBadge.textContent = isDraining ? "NODE DRAINING (CHECKPOINTING)" : "TRAFFIC: ACTIVE";
+      drainBadge.style.borderColor = isDraining ? "var(--red)" : "var(--border-strong)";
+    }
+    if (drainBtn) {
+      drainBtn.textContent = isDraining ? "Lift Drain (Accept Traffic)" : "Drain Node";
+      drainBtn.classList.toggle("active", isDraining);
+    }
+    if (ledgerBadge) {
+      const lValid = Boolean(d.ledger?.valid);
+      ledgerBadge.textContent = `${lValid ? "LEDGER VALID" : "LEDGER TAMPERED"} · ${Number(d.ledger?.event_count || 0)} events`;
+      ledgerBadge.style.borderColor = lValid ? "var(--border-strong)" : "var(--red)";
+    }
+
+    renderVaultQueue(
+      Array.isArray(d.pending_gates) ? d.pending_gates : [],
+      Array.isArray(d.paused_drains) ? d.paused_drains : [],
+      Array.isArray(d.approved_pending_resume) ? d.approved_pending_resume : []
+    );
+    renderVaultCapsulesTable(Array.isArray(d.recent_capsules) ? d.recent_capsules : []);
+    loadTrustReceipts();
+  } catch (_) {}
+}
+
+function renderVaultQueue(gates, drains, approvedWaiting) {
+  const listEl = document.getElementById("cv-queue-list");
+  const pillEl = document.getElementById("cv-queue-pill");
+  if (!listEl) return;
+  const combined = [...gates, ...drains, ...approvedWaiting];
+  if (pillEl) pillEl.textContent = `${combined.length} awaiting action`;
+  if (!combined.length) {
+    listEl.innerHTML = `<div style="color:var(--muted); font-size:12px;">No runs currently paused at a Ledger Gate or Node Drain checkpoint.</div>`;
+    return;
+  }
+  listEl.innerHTML = combined.map((r) => {
+    const opId = String(r.op_id || "");
+    const st = String(r.status || "");
+    const isGate = st === "AWAITING_GATE";
+    const mShort = String(r.merkle_root || "").slice(0, 14);
+    const confPct = Math.round(Number(r.frank_confidence || 0) * 100);
+    return `
+      <div style="padding:10px 12px; border-radius:8px; border:1px solid var(--border-accent); background:var(--bg-surface); display:flex; flex-direction:column; gap:7px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <div style="font-family:var(--font-mono); font-size:11.5px; font-weight:700; color:var(--text);">
+            ${escapeHtml(opId)} · <span style="color:var(--text-soft);">${escapeHtml(st)}</span> ${r.gate_id ? `· ${escapeHtml(r.gate_id)}` : ""}
+          </div>
+          <span class="branch-pill">Merkle: ${escapeHtml(mShort)}... · ${Number(r.checkpoint_count || 0)} steps</span>
+        </div>
+        <div style="font-size:12.5px; color:var(--text);">${escapeHtml(r.objective || "")}</div>
+        <div style="font-family:var(--font-mono); font-size:11px; color:var(--muted);">
+          Frank-v1: ${escapeHtml(r.frank_intent || "auto")} (${confPct}%) -&gt; Planned Route: <b style="color:var(--text-soft);">${escapeHtml(r.primary_target || "auto:d3")}</b>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+          ${isGate ? `
+            <input class="ws-input" id="gate-note-${escapeHtml(opId)}" type="text" placeholder="Optional ledger approval/rejection reason..." style="flex:1; min-width:180px; height:28px;" />
+            <button class="btn-send" style="height:28px; padding:0 10px;" data-opid="${escapeHtml(opId)}" onclick="decideVaultGate(this.dataset.opid, 'APPROVED', true)">Approve in Ledger &amp; Execute</button>
+            <button class="btn-mini" data-opid="${escapeHtml(opId)}" onclick="decideVaultGate(this.dataset.opid, 'REJECTED', false)">Reject in Ledger</button>
+          ` : `
+            <button class="btn-send" style="height:28px; padding:0 10px;" data-opid="${escapeHtml(opId)}" onclick="resumeSingleCapsule(this.dataset.opid)">Resume Sealed Checkpoint</button>
+          `}
+          <button class="btn-mini" data-opid="${escapeHtml(opId)}" onclick="selectVaultCapsule(this.dataset.opid, true)">Inspect Proof</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function renderVaultCapsulesTable(runs) {
+  const tbody = document.getElementById("cv-capsules-body");
+  if (!tbody) return;
+  if (!runs.length) {
+    tbody.innerHTML = `<tr><td colspan="6" style="color:var(--muted);">No capsules sealed yet. Dispatch above or send a chat message.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = runs.map((r) => {
+    const opId = String(r.op_id || "");
+    const st = String(r.status || "COMPLETE");
+    const stCls = getLedgerStatusClass(st);
+    const routeLbl = String(r.executed_target || r.primary_target || "auto:d3");
+    return `
+      <tr class="ledger-row" onclick="selectVaultCapsule('${escapeHtml(opId)}', true)">
+        <td style="font-family:var(--font-mono); font-size:11px;">${escapeHtml(opId)}</td>
+        <td>${escapeHtml(String(r.objective || "").slice(0, 38))}</td>
+        <td style="font-family:var(--font-mono); font-size:11px;">${escapeHtml(routeLbl)}</td>
+        <td><span class="status-pill ${stCls}">${escapeHtml(st)}</span></td>
+        <td style="font-family:var(--font-mono); font-size:11px;">${Number(r.checkpoint_count || 0)}</td>
+        <td>
+          <button class="btn-mini" style="padding:2px 7px;" onclick="event.stopPropagation(); downloadCapsuleFile('${escapeHtml(opId)}')">.jproof</button>
+        </td>
+      </tr>
+    `;
+  }).join("");
+}
+
+async function selectVaultCapsule(opId, autoVerify = true) {
+  const detailEl = document.getElementById("cv-capsule-detail");
+  if (!opId || !detailEl) return;
+  detailEl.innerHTML = `<div style="font-family:var(--font-mono); font-size:11px; color:var(--muted);">Loading capsule ${escapeHtml(opId)}...</div>`;
+  try {
+    const [runRes, expRes] = await Promise.all([
+      fetch(`/api/capsules/${encodeURIComponent(opId)}`),
+      fetch(`/api/capsules/${encodeURIComponent(opId)}/export`),
+    ]);
+    if (!runRes.ok || !expRes.ok) {
+      detailEl.innerHTML = `<div style="color:var(--muted); font-size:12px;">No sealed capsule found for ${escapeHtml(opId)}.</div>`;
+      return;
+    }
+    const runDoc = (await runRes.json()).capsule_run || {};
+    const capBundle = await expRes.json();
+    const chks = Array.isArray(runDoc.checkpoints) ? runDoc.checkpoints : [];
+    const stepsHtml = chks.map((c) => {
+      const isGate = String(c.stage || "").includes("GATE") || String(c.stage || "").includes("DRAIN");
+      return `
+        <div class="cv-chk-step${isGate ? " gate-step" : ""}">
+          <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+            <strong style="color:var(--text);">#${Number(c.step_index)} · ${escapeHtml(c.stage)}</strong>
+            <span style="color:var(--muted);">Ledger seq #${Number(c.ledger_seq)} (${escapeHtml(c.ledger_event_id)})</span>
+          </div>
+          <div class="cv-hash-line">chk_sha256 : ${escapeHtml(c.checkpoint_hash)}</div>
+          <div class="cv-hash-line">ledger_hash: ${escapeHtml(c.ledger_event_hash)}</div>
+        </div>
+      `;
+    }).join("");
+
+    detailEl.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+        <div style="font-family:var(--font-mono); font-size:11.5px; font-weight:700; color:var(--text);">
+          ${escapeHtml(runDoc.op_id)} · Merkle Root: <span style="color:var(--text-soft);">${escapeHtml(String(runDoc.merkle_root || "").slice(0, 20))}...</span>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <button class="btn-mini" onclick="mintTrustReceiptFromCapsule('${escapeHtml(runDoc.op_id)}')">Trust Receipt</button>
+          <button class="btn-mini" onclick="downloadCapsuleFile('${escapeHtml(runDoc.op_id)}')">Download .jproof.json</button>
+        </div>
+      </div>
+      <div class="cv-chk-chain">${stepsHtml}</div>
+    `;
+
+    lastCleanCapsuleObj = JSON.parse(JSON.stringify(capBundle));
+    const ed = document.getElementById("cv-verifier-json");
+    if (ed) ed.value = JSON.stringify(capBundle, null, 2);
+    const cliEl = document.getElementById("cv-cli-cmd");
+    if (cliEl) cliEl.textContent = `python -B -m src.memoryos.carbon_capsule verify ${runDoc.op_id}.jproof.json`;
+    if (autoVerify) {
+      await runZeroTrustVerifier();
+    }
+  } catch (err) {
+    detailEl.innerHTML = `<div style="color:var(--red); font-size:12px;">Error inspecting capsule: ${escapeHtml(String(err))}</div>`;
+  }
+}
+
+async function dispatchVaultCapsule() {
+  const inp = document.getElementById("cv-dispatch-input");
+  const stEl = document.getElementById("cv-dispatch-status");
+  const objective = String(inp?.value || "").trim();
+  if (!objective) {
+    showToast("Enter an objective to seal & dispatch");
+    return;
+  }
+  const target = document.getElementById("target-selector")?.value || "auto:d3";
+  const require_gate = Boolean(document.getElementById("cv-req-gate")?.checked);
+  const prefer_local = Boolean(document.getElementById("cv-prefer-local")?.checked);
+  const execute_model = Boolean(document.getElementById("cv-exec-model")?.checked);
+
+  if (stEl) {
+    stEl.style.display = "block";
+    stEl.textContent = "Sealing input, Frank-v1 weights SHA-256 & deterministic plan into ImmutableLedger...";
+  }
+  try {
+    const res = await fetch("/api/capsules/dispatch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ objective, target, require_gate, prefer_local, execute_model }),
+    });
+    const d = await res.json();
+    if (!res.ok || !d.ok) {
+      if (stEl) stEl.textContent = d.error || "Dispatch failed";
+      showToast(d.error || "Dispatch failed", "err");
+      return;
+    }
+    if (inp) inp.value = "";
+    if (d.paused) {
+      if (stEl) {
+        stEl.textContent = `PAUSED [${d.status}] · op_id=${d.op_id} ${d.gate_id ? "· gate=" + d.gate_id : ""} · Merkle=${String(d.merkle_root || "").slice(0, 16)}...`;
+      }
+      showToast(`Capsule ${d.op_id} paused (${d.status})`);
+    } else {
+      if (stEl) {
+        stEl.textContent = `SEALED [COMPLETE] · op_id=${d.op_id} -> ${d.executed_target} (${formatLedgerLatency(d.latency_ms)}) · Merkle=${String(d.merkle_root || "").slice(0, 16)}...`;
+      }
+      showToast(`Capsule ${d.op_id} sealed & verified`, "recv");
+    }
+    await loadCarbonVault();
+    await selectVaultCapsule(d.op_id, true);
+  } catch (err) {
+    if (stEl) stEl.textContent = `Error: ${err.message || err}`;
+  }
+}
+
+async function decideVaultGate(opId, decision, autoResume = true) {
+  const noteEl = document.getElementById(`gate-note-${opId}`);
+  const reason = String(noteEl?.value || "").trim();
+  const execute_model = Boolean(document.getElementById("cv-exec-model")?.checked);
+  try {
+    const res = await fetch("/api/capsules/gate/decide", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ op_id: opId, decision, reason, auto_resume: autoResume, execute_model }),
+    });
+    const d = await res.json();
+    if (!res.ok || !d.ok) {
+      showToast(d.error || "Ledger gate decision failed", "err");
+      return;
+    }
+    showToast(`Gate ${decision} recorded in SHA-256 ledger (${opId})`, decision === "APPROVED" ? "recv" : "");
+    await loadCarbonVault();
+    await selectVaultCapsule(opId, true);
+  } catch (err) {
+    showToast(err.message || "Gate request failed", "err");
+  }
+}
+
+async function toggleVaultDrain() {
+  const curDraining = Boolean(currentVaultStatus?.drain?.draining);
+  try {
+    const res = await fetch("/api/capsules/drain", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        draining: !curDraining,
+        reason: !curDraining ? "Operator graceful node drain via Carbon Vault" : "Drain lifted by operator",
+      }),
+    });
+    const d = await res.json();
+    if (!res.ok || !d.ok) {
+      showToast(d.error || "Could not toggle drain mode", "err");
+      return;
+    }
+    showToast(d.draining ? "Node Drain ACTIVE — new capsules checkpoint safely" : "Drain lifted — node accepting live execution");
+    await loadCarbonVault();
+  } catch (_) {
+    showToast("Drain toggle failed", "err");
+  }
+}
+
+async function resumeSingleCapsule(opId) {
+  const execute_model = Boolean(document.getElementById("cv-exec-model")?.checked);
+  try {
+    const res = await fetch("/api/capsules/resume", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ op_id: opId, execute_model }),
+    });
+    const d = await res.json();
+    if (!res.ok || !d.ok) {
+      showToast(d.error || "Resume blocked by ledger/drain guard", "err");
+      return;
+    }
+    showToast(`Resumed & sealed ${opId}`, "recv");
+    await loadCarbonVault();
+    await selectVaultCapsule(opId, true);
+  } catch (_) {
+    showToast("Resume request failed", "err");
+  }
+}
+
+async function resumeVaultDrained() {
+  const execute_model = Boolean(document.getElementById("cv-exec-model")?.checked);
+  try {
+    const res = await fetch("/api/capsules/resume", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ resume_all_drained: true, execute_model }),
+    });
+    const d = await res.json();
+    if (!res.ok || !d.ok) {
+      showToast(d.error || "Cannot resume while node is draining", "err");
+      return;
+    }
+    showToast(`Resumed ${Number(d.resumed_count || 0)} checkpointed run(s)`, "recv");
+    await loadCarbonVault();
+  } catch (_) {
+    showToast("Batch resume failed", "err");
+  }
+}
+
+function handleVaultFileUpload(files) {
+  if (!files || !files.length) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const txt = String(reader.result || "");
+    const ed = document.getElementById("cv-verifier-json");
+    if (ed) ed.value = txt;
+    try {
+      lastCleanCapsuleObj = JSON.parse(txt);
+    } catch (_) {}
+    runZeroTrustVerifier();
+  };
+  reader.readAsText(files[0]);
+}
+
+async function runZeroTrustVerifier() {
+  const ed = document.getElementById("cv-verifier-json");
+  const repEl = document.getElementById("cv-verifier-report");
+  const pillEl = document.getElementById("cv-verdict-pill");
+  if (!ed || !repEl) return;
+  const raw = ed.value.trim();
+  if (!raw) {
+    showToast("Paste or load a .jproof.json capsule first");
+    return;
+  }
+  let parsed = null;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (err) {
+    if (pillEl) {
+      pillEl.textContent = "INVALID JSON";
+      pillEl.style.borderColor = "var(--red)";
+    }
+    repEl.innerHTML = `<div class="cv-check-row cv-check-fail"><span>JSON Parse Error</span><span>${escapeHtml(String(err.message || err))}</span></div>`;
+    return;
+  }
+
+  try {
+    const res = await fetch("/api/capsules/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ capsule: parsed, check_local_ledger: false }),
+    });
+    const d = await res.json();
+    const ok = Boolean(d.valid);
+    if (pillEl) {
+      pillEl.textContent = ok
+        ? `VERIFIED · ${Number(d.verification_ms || 0).toFixed(2)} ms`
+        : "TAMPERED / INVALID";
+      pillEl.style.borderColor = ok ? "var(--border-accent)" : "var(--red)";
+      pillEl.style.color = ok ? "var(--text)" : "var(--red)";
+    }
+
+    const checks = d.checks || {};
+    const rowsHtml = Object.entries(checks).map(([k, info]) => {
+      const passed = Boolean(info?.passed);
+      return `
+        <div class="cv-check-row ${passed ? "cv-check-pass" : "cv-check-fail"}">
+          <div>
+            <strong>[${passed ? "PASS" : "FAIL"}] ${escapeHtml(k)}</strong>
+            <div style="color:${passed ? "var(--muted)" : "var(--red)"}; font-size:10.5px; margin-top:2px;">${escapeHtml(info?.detail || "")}</div>
+          </div>
+        </div>
+      `;
+    });
+
+    const rep = d.replay || {};
+    if (rep.param_count) {
+      rowsHtml.push(`
+        <div style="padding:8px 10px; border-radius:7px; border:1px solid var(--border); background:var(--code-bg); font-family:var(--font-mono); font-size:10.5px; color:var(--text-soft);">
+          <div><b style="color:var(--text);">Neural Replay (${Number(rep.param_count)} FP64 params):</b> Recorded <code>${escapeHtml(String(rep.recorded_frank_intent || ""))}</code> (${escapeHtml(String(rep.recorded_confidence ?? ""))}) == Re-derived <code>${escapeHtml(String(rep.replayed_frank_intent || ""))}</code> (${escapeHtml(String(rep.replayed_confidence ?? ""))}) · Δprob=${Number(rep.max_prob_delta || 0).toFixed(6)}</div>
+          <div style="margin-top:3px;">Route: <code>${escapeHtml(String(rep.recorded_primary_target || ""))}</code> == Replayed <code>${escapeHtml(String(rep.replayed_primary_target || ""))}</code> · Guard: <code>${escapeHtml(String(rep.replayed_hardware_guard || ""))}</code></div>
+        </div>
+      `);
+    }
+    repEl.innerHTML = rowsHtml.join("");
+  } catch (err) {
+    repEl.innerHTML = `<div class="cv-check-row cv-check-fail"><span>Verifier Error</span><span>${escapeHtml(String(err))}</span></div>`;
+  }
+}
+
+function simulateCapsuleTamper(kind) {
+  const ed = document.getElementById("cv-verifier-json");
+  if (!ed || !ed.value.trim()) {
+    showToast("Select a sealed capsule on the left first");
+    return;
+  }
+  try {
+    const cap = JSON.parse(ed.value);
+    if (!lastCleanCapsuleObj) {
+      lastCleanCapsuleObj = JSON.parse(ed.value);
+    }
+    const chks = Array.isArray(cap.checkpoints) ? cap.checkpoints : [];
+    if (kind === "route" && chks[1]?.payload) {
+      chks[1].payload.primary_target = "ollama:rogue-backdoor:7b";
+      showToast("Injected rogue route into SEALED_PLAN — running Zero-Trust Verifier...", "err");
+    } else if (kind === "output") {
+      const outChk = chks.find((c) => c.stage === "SEALED_OUTPUT");
+      if (outChk?.payload) {
+        outChk.payload.output_preview = "[DOCTORED OUTPUT] " + String(outChk.payload.output_preview || "");
+        showToast("Mutated SEALED_OUTPUT text — running Zero-Trust Verifier...", "err");
+      } else if (chks[0]?.payload) {
+        chks[0].payload.objective = String(chks[0].payload.objective || "") + " [tampered]";
+        showToast("Mutated SEALED_INPUT objective — running Zero-Trust Verifier...", "err");
+      }
+    } else if (kind === "gate") {
+      cap.require_gate = true;
+      if (chks[0]?.payload) chks[0].payload.require_gate = true;
+      cap.checkpoints = chks.filter((c) => c.stage !== "LEDGER_GATE_APPROVED");
+      if (!cap.checkpoints.some((c) => c.stage === "SEALED_OUTPUT")) {
+        cap.checkpoints.push({
+          step_index: cap.checkpoints.length,
+          checkpoint_id: "chk-forged00",
+          stage: "SEALED_OUTPUT",
+          created_at: new Date().toISOString(),
+          prev_checkpoint_hash: cap.checkpoints[cap.checkpoints.length - 1]?.checkpoint_hash || "",
+          checkpoint_hash: "0".repeat(64),
+          merkle_proof: [],
+          ledger_anchor: { seq: 999999, event_id: "evt-forged", previous_hash: "0".repeat(64), payload: {}, event_hash: "0".repeat(64) },
+          payload: { executed: true, output_preview: "Unauthorized execution", output_sha256: "0".repeat(64), status: "COMPLETE" },
+        });
+      }
+      cap.checkpoints.forEach((c, idx) => { c.step_index = idx; });
+      cap.checkpoint_count = cap.checkpoints.length;
+      showToast("Simulated unauthorized gate bypass — running Zero-Trust Verifier...", "err");
+    }
+    ed.value = JSON.stringify(cap, null, 2);
+    runZeroTrustVerifier();
+  } catch (_) {
+    showToast("Invalid JSON in editor", "err");
+  }
+}
+
+function restoreCleanCapsule() {
+  if (!lastCleanCapsuleObj) {
+    showToast("No clean capsule snapshot stored yet");
+    return;
+  }
+  const ed = document.getElementById("cv-verifier-json");
+  if (ed) {
+    ed.value = JSON.stringify(lastCleanCapsuleObj, null, 2);
+    showToast("Restored untampered Proof Capsule", "recv");
+    runZeroTrustVerifier();
+  }
+}
+
+let currentTrustReceiptObj = null;
+let currentTrustMarkdownStr = "";
+
+async function loadTrustReceipts() {
+  try {
+    const res = await fetch("/api/trust-receipts");
+    if (!res.ok) return;
+    const d = await res.json();
+    const kpiEl = document.getElementById("tr-kpi-pill");
+    if (kpiEl) {
+      kpiEl.textContent = `${Number(d.total_receipts || 0)} receipts · ${Number(d.verified_pass_count || 0)} verified · $0.00`;
+    }
+    const tbody = document.getElementById("tr-receipts-body");
+    if (!tbody) return;
+    const rows = Array.isArray(d.recent_receipts) ? d.recent_receipts : [];
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="5" style="color:var(--muted);">No Trust Receipts minted yet.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = rows.map((r) => {
+      const rid = String(r.receipt_id || "");
+      const grade = String(r.trust_grade || "DIAGNOSTIC_ONLY");
+      const stCls = grade === "FAILED_GATE" ? "status-failed" : (grade === "VERIFIED_PASS" ? "status-complete" : "status-approval");
+      return `
+        <tr class="ledger-row" onclick="selectTrustReceipt('${escapeHtml(rid)}')">
+          <td style="font-family:var(--font-mono); font-size:11px;">${escapeHtml(rid)}</td>
+          <td>${escapeHtml(String(r.subject_title || "").slice(0, 34))}</td>
+          <td><span class="status-pill ${stCls}">${escapeHtml(grade)}</span></td>
+          <td style="font-family:var(--font-mono); font-size:11px;">${escapeHtml(String(r.review_verdict || ""))}</td>
+          <td>
+            <button class="btn-mini" style="padding:2px 7px;" onclick="event.stopPropagation(); window.open('/api/trust-receipts/${encodeURIComponent(rid)}?download=1', '_blank', 'noopener')">.jtrust</button>
+          </td>
+        </tr>
+      `;
+    }).join("");
+  } catch (_) {}
+}
+
+async function selectTrustReceipt(receiptId) {
+  if (!receiptId) return;
+  try {
+    const res = await fetch(`/api/trust-receipts/${encodeURIComponent(receiptId)}?format=markdown`);
+    if (!res.ok) return;
+    const d = await res.json();
+    currentTrustReceiptObj = d.receipt || null;
+    currentTrustMarkdownStr = String(d.markdown || "");
+    const prevEl = document.getElementById("tr-markdown-preview");
+    if (prevEl) prevEl.value = currentTrustMarkdownStr;
+    await verifyCurrentTrustReceipt(true);
+  } catch (_) {}
+}
+
+async function mintTrustReceiptFromCapsule(opId) {
+  if (!opId) return;
+  try {
+    const res = await fetch("/api/trust-receipts/from-capsule", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ op_id: opId }),
+    });
+    const d = await res.json();
+    if (!res.ok || !d.ok) {
+      showToast(d.error || "Could not mint Trust Receipt", "err");
+      return;
+    }
+    currentTrustReceiptObj = d.receipt;
+    currentTrustMarkdownStr = String(d.markdown || "");
+    const prevEl = document.getElementById("tr-markdown-preview");
+    if (prevEl) prevEl.value = currentTrustMarkdownStr;
+    showToast(`Minted Glass Box Trust Receipt ${d.receipt?.receipt_id || ""}`, "recv");
+    await loadTrustReceipts();
+    await verifyCurrentTrustReceipt(true);
+  } catch (err) {
+    showToast(err.message || "Receipt mint error", "err");
+  }
+}
+
+async function dispatchFrankIssueFix() {
+  const refInput = document.getElementById("if-issue-ref");
+  const bodyInput = document.getElementById("if-issue-body");
+  const cmdInput = document.getElementById("if-test-cmd");
+  const execCb = document.getElementById("if-exec-model");
+  const stEl = document.getElementById("if-dispatch-status");
+  const btn = document.getElementById("btn-if-dispatch");
+
+  const rawRef = String(refInput?.value || "").trim();
+  const rawBody = String(bodyInput?.value || "").trim();
+  const testCmd = String(cmdInput?.value || "").trim();
+  if (!rawRef && !rawBody) {
+    showToast("Enter a GitHub issue (owner/repo#num) or local issue title");
+    return;
+  }
+
+  const isGhRef = rawRef.startsWith("https://github.com/") || /^[^/\s]+\/[^#\s]+#\d+$/.test(rawRef);
+  const payload = {
+    issue_ref: isGhRef ? rawRef : "",
+    issue_title: isGhRef ? "" : rawRef,
+    issue_body: rawBody,
+    test_command: testCmd || null,
+    primary_target: document.getElementById("target-selector")?.value || "auto:d3",
+    execute_model: Boolean(execCb?.checked),
+  };
+
+  if (btn) btn.disabled = true;
+  if (stEl) {
+    stEl.style.display = "block";
+    stEl.textContent = "Creating isolated git worktree, running allowlisted test gate & adversarial review...";
+  }
+  try {
+    const res = await fetch("/api/issues/fix", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const d = await res.json();
+    if (!res.ok) {
+      if (stEl) stEl.textContent = d.error || "Issue fixer failed";
+      showToast(d.error || "Issue fixer failed", "err");
+      return;
+    }
+    currentTrustReceiptObj = d.trust_receipt || null;
+    currentTrustMarkdownStr = String(d.trust_receipt_markdown || "");
+    const prevEl = document.getElementById("tr-markdown-preview");
+    if (prevEl) prevEl.value = currentTrustMarkdownStr;
+    const rec = d.trust_receipt || {};
+    if (stEl) {
+      stEl.textContent = `[${rec.trust_posture?.trust_grade || "DONE"}] Receipt ${rec.receipt_id || ""} · Worktree cleanly removed=${Boolean(d.worktree_clean_restored)} · Review=${d.consensus_review?.verdict || "?"} (${d.consensus_review?.confidence ?? 0}%) · ${formatLedgerLatency(d.latency_ms)}`;
+    }
+    showToast(`Sealed Trust Receipt ${rec.receipt_id || ""}`, d.ok ? "recv" : "err");
+    await loadCarbonVault();
+    await verifyCurrentTrustReceipt(true);
+  } catch (err) {
+    if (stEl) stEl.textContent = `Error: ${err.message || err}`;
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function copyCurrentTrustMarkdown() {
+  const prevEl = document.getElementById("tr-markdown-preview");
+  const txt = String(prevEl?.value || currentTrustMarkdownStr || "").trim();
+  if (!txt) {
+    showToast("Select or mint a Trust Receipt first");
+    return;
+  }
+  copyToClipboard(txt);
+}
+
+function downloadCurrentTrustReceipt() {
+  const rid = currentTrustReceiptObj?.receipt_id;
+  if (!rid) {
+    showToast("Select or mint a Trust Receipt first");
+    return;
+  }
+  window.open(`/api/trust-receipts/${encodeURIComponent(rid)}?download=1`, "_blank", "noopener");
+}
+
+async function verifyCurrentTrustReceipt(silent = false) {
+  const pill = document.getElementById("tr-verify-pill");
+  if (!currentTrustReceiptObj) {
+    if (!silent) showToast("Select or mint a Trust Receipt first");
+    return;
+  }
+  try {
+    const res = await fetch("/api/trust-receipts/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ receipt: currentTrustReceiptObj, check_local_ledger: true }),
+    });
+    const d = await res.json();
+    const ok = Boolean(d.valid);
+    if (pill) {
+      pill.textContent = ok
+        ? `SHA-256 VERIFIED · ${Number(d.verification_ms || 0).toFixed(2)} ms`
+        : "TAMPERED / INVALID";
+      pill.style.borderColor = ok ? "var(--border-accent)" : "var(--red)";
+      pill.style.color = ok ? "var(--text)" : "var(--red)";
+    }
+    if (!silent) {
+      showToast(ok ? `Receipt ${d.receipt_id} cryptographically verified!` : "Receipt verification FAILED", ok ? "recv" : "err");
+    }
+  } catch (_) {}
+}
+
+async function resolveThreadLedgerGate(opId, decision, btnEl) {
+  const card = btnEl?.closest(".thread-gate-card");
+  const msgEl = btnEl?.closest(".msg");
+  const noteInput = card?.querySelector('[data-role="gate-note"]');
+  const reason = String(noteInput?.value || "").trim();
+  if (btnEl) btnEl.disabled = true;
+  try {
+    const res = await fetch("/api/capsules/gate/decide", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        op_id: opId,
+        decision,
+        reason,
+        auto_resume: decision === "APPROVED",
+        execute_model: true,
+        persist_session_turn: true,
+      }),
+    });
+    const d = await res.json();
+    if (!res.ok || !d.ok) {
+      showToast(d.error || "Ledger gate action failed", "err");
+      if (btnEl) btnEl.disabled = false;
+      return;
+    }
+    const metaEl = msgEl?.querySelector('[data-role="meta"]');
+    const contentEl = msgEl?.querySelector('[data-role="content"]');
+    const proofBtn = msgEl?.querySelector('[data-role="proof"]');
+    const copyBtn = msgEl?.querySelector('[data-role="copy"]');
+    if (decision === "REJECTED") {
+      if (metaEl) metaEl.textContent = `LEDGER GATE REJECTED · ${opId}`;
+      if (contentEl) {
+        contentEl.innerHTML = `<div style="font-family:var(--font-mono); font-size:12px; color:var(--muted);">Execution aborted through ImmutableLedger (${escapeHtml(d.gate_id || "")}). Merkle: ${escapeHtml(String(d.merkle_root || "").slice(0, 16))}...</div>`;
+      }
+      if (proofBtn) {
+        proofBtn.style.display = "inline-block";
+        proofBtn.onclick = () => inspectCapsuleInVault(opId);
+      }
+      return;
+    }
+    if (d.resumed) {
+      if (metaEl) metaEl.textContent = `${d.model_used || d.executed_target} · ${formatLatencyMs(d.latency_ms)} · GATE SEALED`;
+      if (contentEl) contentEl.innerHTML = renderMarkdown(d.content || "(Completed)");
+      if (copyBtn) {
+        copyBtn.style.display = "inline-block";
+        copyBtn.onclick = () => copyToClipboard(d.content || "");
+      }
+      if (proofBtn) {
+        proofBtn.style.display = "inline-block";
+        proofBtn.onclick = () => inspectCapsuleInVault(opId);
+      }
+      if (d.session_id) {
+        activeSessionId = d.session_id;
+        try { localStorage.setItem("jupiter_studio_active_session", activeSessionId); } catch (_) {}
+        loadSessions();
+      }
+      notifyMessageEvent("recv", d.model_used || "Ledger Gate", formatLatencyMs(d.latency_ms));
+    } else {
+      showToast(d.note || "Approved in ledger");
+    }
+  } catch (err) {
+    showToast(err.message || "Gate error", "err");
+    if (btnEl) btnEl.disabled = false;
+  }
 }
 
 function toggleDualArena() {
@@ -5062,16 +8133,18 @@ async function sendPromptSingle() {
 
   let extraHtml = "";
   if (isSafeImageDataUri(imgData)) {
-    extraHtml += `<br/><img src="${imgData}" alt="Attached" style="max-width:220px; max-height:140px; border-radius:8px; margin-top:8px; border:1px solid var(--border);" />`;
+    extraHtml += `<img src="${imgData}" alt="Attached" style="max-width:220px; max-height:140px; border-radius:8px; margin-top:6px; border:1px solid var(--border);" />`;
   }
-  if (filesToUpload.length) {
-    extraHtml += `<div style="font-size:11px; color:var(--amber); margin-top:6px;">Uploaded: ${filesToUpload.map((f) => escapeHtml(f.name)).join(", ")}</div>`;
-  }
-  if (wsToSend.length) {
-    extraHtml += `<div style="font-size:11px; color:var(--accent); margin-top:6px;">Workspace: ${wsToSend.map((p) => escapeHtml(p)).join(", ")}</div>`;
+  const pillParts = [];
+  for (const f of filesToUpload) pillParts.push(`file:${f.name}`);
+  for (const p of wsToSend) pillParts.push(`ws:${p}`);
+  if (isSafeImageDataUri(imgData)) pillParts.push("img:attached_image");
+  if (pillParts.length) {
+    extraHtml += renderSentFilePillsFromMeta(pillParts.join("|"));
   }
 
   appendUserMessageEl(text || "(Attached context)", extraHtml);
+  notifyMessageEvent("send", target);
   if (text) updateFrankTelemetry(text);
   if (input) { input.value = ""; input.style.height = "auto"; }
   clearAllAttachments();
@@ -5082,12 +8155,14 @@ async function sendPromptSingle() {
   const rBody = aMsg.querySelector('[data-role="reasoning-content"]');
   const contentEl = aMsg.querySelector('[data-role="content"]');
   const copyBtn = aMsg.querySelector('[data-role="copy"]');
+  const proofBtn = aMsg.querySelector('[data-role="proof"]');
 
   setRunningState(true);
   currentAbortController = new AbortController();
   let acc = "";
   let accReasoning = "";
   let modelLabel = target;
+  let gatedPaused = false;
   const t0 = performance.now();
 
   try {
@@ -5103,6 +8178,7 @@ async function sendPromptSingle() {
         image_base64: imgData,
         workspace_files: wsToSend,
         uploaded_files: filesToUpload,
+        require_gate: Boolean(ledgerGateMode),
       }),
     });
     if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
@@ -5124,6 +8200,31 @@ async function sendPromptSingle() {
           rBox.style.display = "block";
           rBody.textContent = accReasoning;
         }
+      } else if (ev === "ledger_gate") {
+        gatedPaused = true;
+        const gOp = String(p.op_id || "");
+        const gId = String(p.gate_id || "GATE");
+        const gPlan = p.plan || {};
+        metaEl.className = "meta-tag meta-auto";
+        metaEl.textContent = `AWAITING LEDGER GATE · ${gId}`;
+        contentEl.style.color = "";
+        contentEl.innerHTML = `
+          <div class="thread-gate-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; font-family:var(--font-mono); font-size:11px;">
+              <strong>SEALED CHECKPOINT HALT · ${escapeHtml(gOp)}</strong>
+              <span class="branch-pill">Merkle: ${escapeHtml(String(p.merkle_root || "").slice(0, 14))}...</span>
+            </div>
+            <div style="font-size:12px; color:var(--text-soft);">
+              Frank-v1 routed <code>${escapeHtml(String(gPlan.intent || "auto"))}</code> -&gt; <code>${escapeHtml(String(gPlan.primary_target || target))}</code> (${escapeHtml(String(gPlan.hardware_guard || "nominal"))}). Execution is cryptographically blocked until signed into <code>ImmutableLedger</code>.
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+              <input class="ws-input" data-role="gate-note" type="text" placeholder="Optional ledger approval note..." style="flex:1; min-width:170px; height:28px;" />
+              <button class="btn-send" style="height:28px; padding:0 10px;" onclick="resolveThreadLedgerGate('${escapeHtml(gOp)}', 'APPROVED', this)">Approve in Ledger &amp; Execute</button>
+              <button class="btn-mini" onclick="resolveThreadLedgerGate('${escapeHtml(gOp)}', 'REJECTED', this)">Reject</button>
+              <button class="btn-mini" onclick="inspectCapsuleInVault('${escapeHtml(gOp)}')">Inspect Proof</button>
+            </div>
+          </div>
+        `;
       } else if (ev === "start") {
         modelLabel = p.model_used || target;
         metaEl.textContent = `${modelLabel} [${p.provider || "LIVE"}]`;
@@ -5140,25 +8241,47 @@ async function sendPromptSingle() {
         contentEl.style.color = "";
         contentEl.innerHTML = renderMarkdown(acc);
       } else if (ev === "done") {
+        if (p.paused || gatedPaused) {
+          if (proofBtn && p.op_id) {
+            proofBtn.style.display = "inline-block";
+            proofBtn.onclick = () => inspectCapsuleInVault(p.op_id);
+          }
+          showToast(`Paused at Ledger Gate (${p.gate_id || p.op_id})`);
+          doneFlag = true;
+          return;
+        }
         const ms = Math.round(p.latency_ms || (performance.now() - t0));
-        metaEl.textContent = `${p.model_used || modelLabel} · ${ms} ms`;
+        const finalModel = p.model_used || modelLabel;
+        metaEl.textContent = `${finalModel} · ${formatLatencyMs(ms)}`;
         contentEl.style.color = "";
         contentEl.innerHTML = renderMarkdown(acc || "(No response text)");
         if (copyBtn) {
           copyBtn.style.display = "inline-block";
           copyBtn.onclick = () => copyToClipboard(acc);
         }
+        if (proofBtn && p.op_id && p.capsule_sealed) {
+          proofBtn.style.display = "inline-block";
+          proofBtn.onclick = () => inspectCapsuleInVault(p.op_id);
+        }
         chatHistory.push({ role: "user", content: text });
         chatHistory.push({ role: "assistant", content: acc });
         if (p.session_id) {
           activeSessionId = p.session_id;
+          try { localStorage.setItem("jupiter_studio_active_session", activeSessionId); } catch (_) {}
           loadSessions();
         }
+        notifyMessageEvent("recv", finalModel, formatLatencyMs(ms));
         doneFlag = true;
       } else if (ev === "error") {
         metaEl.className = "meta-tag meta-error";
         metaEl.textContent = "ERROR";
         contentEl.innerHTML = `<span style="color:var(--red); font-family:var(--font-mono);">${escapeHtml(p.error || "Unknown error")}</span>`;
+        if (p.session_id) {
+          activeSessionId = p.session_id;
+          try { localStorage.setItem("jupiter_studio_active_session", activeSessionId); } catch (_) {}
+          loadSessions();
+        }
+        notifyMessageEvent("err", "Message error", p.error || "Request failed");
         loadModels(false);
         doneFlag = true;
       }
@@ -5203,7 +8326,12 @@ async function sendPromptArena() {
   const wsToSend = selectedFiles.slice();
   const imgData = currentAttachedImage;
 
-  appendUserMessageEl(`[DUAL ARENA] ${text}`);
+  const arenaPills = [];
+  for (const f of filesToUpload) arenaPills.push(`file:${f.name}`);
+  for (const p of wsToSend) arenaPills.push(`ws:${p}`);
+  if (isSafeImageDataUri(imgData)) arenaPills.push("img:attached_image");
+  appendUserMessageEl(`[DUAL ARENA] ${text}`, renderSentFilePillsFromMeta(arenaPills.join("|")));
+  notifyMessageEvent("send", primaryTarget + " vs " + challengerTarget);
   if (text) updateFrankTelemetry(text);
   if (input) { input.value = ""; input.style.height = "auto"; }
   clearAllAttachments();
@@ -5290,9 +8418,14 @@ async function sendPromptArena() {
         } else if (ev === "done") {
           const ms = Math.round(p.latency_ms || (performance.now() - t0));
           const winnerLabel = p.model_used || targetModel;
-          metaEl.textContent = `${winnerLabel} (${ms} ms)`;
+          metaEl.textContent = `${winnerLabel} (${formatLatencyMs(ms)})`;
           contentEl.style.color = "";
           contentEl.innerHTML = renderMarkdown(acc || "(No response text)");
+          if (p.session_id) {
+            activeSessionId = p.session_id;
+            try { localStorage.setItem("jupiter_studio_active_session", activeSessionId); } catch (_) {}
+          }
+          notifyMessageEvent("recv", winnerLabel, formatLatencyMs(ms));
           keepBtn.style.display = "inline-block";
           keepBtn.onclick = () => {
             chatHistory.push({ role: "user", content: text });
@@ -5376,7 +8509,12 @@ window.addEventListener("DOMContentLoaded", () => {
   loadMemoryVault();
   loadFrankStatus();
   loadRecoveryBanner();
+  renderConnectorSnippet("cursor");
   updateSpeculativeRadar();
+  if (window.location.hash === "#control") switchStageView("control");
+  else if (window.location.hash === "#vault") switchStageView("vault");
+  else if (window.location.hash === "#wayback") switchStageView("wayback");
+  else if (window.location.hash === "#video") switchStageView("video");
   setInterval(loadStatus, 15000);
 });
 </script>

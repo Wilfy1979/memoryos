@@ -29,6 +29,7 @@ import hmac
 import http.cookies
 import ipaddress
 import json
+import math
 import secrets
 import os
 import re
@@ -41,6 +42,8 @@ import urllib.parse
 import urllib.request
 import uuid
 import webbrowser
+from collections import deque
+from contextlib import closing
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -108,6 +111,7 @@ from src.memoryos.router import (
     DO_MODEL_MAP,
     GEMINI_MODEL_MAP,
     GROQ_MODEL_MAP,
+    MISTRAL_MODEL_MAP,
     MODEL_PROFILES,
     NVIDIA_MODEL_MAP,
     OPENROUTER_MODEL_MAP,
@@ -115,6 +119,7 @@ from src.memoryos.router import (
     _get_do_credentials,
     _get_gemini_credentials,
     _get_groq_credentials,
+    _get_mistral_credentials,
     _get_nvidia_credentials,
     _get_openai_credentials,
     _get_openrouter_credentials,
@@ -486,6 +491,7 @@ _PROVIDER_TO_SHORT: Dict[str, str] = {
     "OpenAI Cloud": "openai",
     "Google Gemini API": "gemini",
     "Groq Cloud": "groq",
+    "Mistral Cloud": "mistral",
     "OpenRouter": "openrouter",
     "Cerebras Cloud": "cerebras",
     "NVIDIA NIM": "nv",
@@ -503,9 +509,20 @@ def _is_quota_or_billing_detail(code: int, detail: str) -> bool:
     return False
 
 
-def _record_provider_runtime_error(provider_key: str, code: int, detail: str) -> Optional[str]:
+def _record_provider_runtime_error(
+    provider_key: str,
+    code: int,
+    detail: str,
+    retry_after: Optional[str] = None,
+) -> Optional[str]:
     short = _PROVIDER_TO_SHORT.get(provider_key)
-    if not short or not _is_quota_or_billing_detail(code, detail):
+    is_billing = _is_quota_or_billing_detail(code, detail)
+    if short and int(code) == 429 and not is_billing:
+        try:
+            _get_cooldown_ring().record_rate_limit(short, int(code), retry_after_header=retry_after, reason=detail)
+        except Exception:
+            pass
+    if not short or not is_billing:
         return None
     if code == 402 or "pre-paid" in detail.lower() or "credits" in detail.lower() or "insufficient_quota" in detail.lower():
         msg = f"{provider_key}: no API credits remaining (HTTP {code})"
@@ -522,6 +539,10 @@ def _clear_provider_runtime_error(provider_key: str) -> None:
         return
     with _PROVIDER_ERR_LOCK:
         _PROVIDER_RUNTIME_ERRORS.pop(short, None)
+    try:
+        _get_cooldown_ring().clear(short)
+    except Exception:
+        pass
 
 
 def _get_provider_runtime_error(short: str) -> str:
@@ -560,6 +581,9 @@ def _probe_configured_cloud_credits(timeout: float = 5.0) -> None:
     if status.get("groq", {}).get("configured"):
         k, u = _get_groq_credentials()
         targets.append(("Groq Cloud", GROQ_MODEL_MAP["MiniCPM5-2B"], k, u))
+    if status.get("mistral", {}).get("configured"):
+        k, u = _get_mistral_credentials()
+        targets.append(("Mistral Cloud", MISTRAL_MODEL_MAP["MiniCPM5-2B"], k, u))
     if status.get("openrouter", {}).get("configured"):
         k, u = _get_openrouter_credentials()
         targets.append(("OpenRouter", OPENROUTER_MODEL_MAP["MiniCPM5-2B"], k, u))
@@ -639,6 +663,7 @@ def _probe_model_availability(force_refresh: bool = False) -> Dict[str, Any]:
     lemonade_ok, lemonade_installed = _probe_lemonade_endpoint(lemonade_url, 0.8)
     hf_ready = bool(cloud.get("huggingface", {}).get("configured"))
     groq_ready = bool(cloud.get("groq", {}).get("configured"))
+    mistral_ready = bool(cloud.get("mistral", {}).get("configured"))
     openrouter_ready = bool(cloud.get("openrouter", {}).get("configured"))
     cerebras_ready = bool(cloud.get("cerebras", {}).get("configured"))
     openai_ready = bool(cloud.get("openai", {}).get("configured"))
@@ -682,6 +707,15 @@ def _probe_model_availability(force_refresh: bool = False) -> Dict[str, Any]:
             return {"ready": False, "reason": rt_err, "billing_error": True}
         return {"ready": True, "reason": "", "billing_error": False}
 
+    vllm_resp = _http_ok(f"{vllm_url}/models", 0.8)
+    vllm_installed: List[str] = []
+    if isinstance(vllm_resp, dict):
+        for item in vllm_resp.get("data") or []:
+            if isinstance(item, dict) and item.get("id"):
+                mid = str(item["id"]).strip()
+                if mid and mid not in vllm_installed:
+                    vllm_installed.append(mid)
+
     return {
         "providers": {
             "studio": state(True, ""),
@@ -689,13 +723,14 @@ def _probe_model_availability(force_refresh: bool = False) -> Dict[str, Any]:
             "openai": cloud_state("openai", openai_ready, "Set OPENAI_API_KEY in .env"),
             "gemini": cloud_state("gemini", gemini_ready, "Set GEMINI_API_KEY in .env"),
             "groq": cloud_state("groq", groq_ready, "Set GROQ_API_KEY in .env"),
+            "mistral": cloud_state("mistral", mistral_ready, "Set MISTRAL_API_KEY in .env"),
             "openrouter": cloud_state("openrouter", openrouter_ready, "Set OPENROUTER_API_KEY in .env"),
             "cerebras": cloud_state("cerebras", cerebras_ready, "Set CEREBRAS_API_KEY in .env"),
             "nv": cloud_state("nv", cloud["nvidia_brev"]["configured"], "Set NVIDIA_API_KEY in .env"),
             "do": cloud_state("do", cloud["digitalocean_mi300x"]["configured"], "Set DO_MODEL_ACCESS_KEY in .env"),
             "hf": cloud_state("hf", hf_ready, "Set HF_TOKEN in .env"),
             "lemonade": state(lemonade_ready, lemonade_reason),
-            "vllm": state(_http_ok(f"{vllm_url}/models", 0.8) is not None, f"No vLLM server at {vllm_url}"),
+            "vllm": state(vllm_resp is not None, f"No vLLM server at {vllm_url}"),
             "flare": state(_http_ok(f"{flare_url}/models", 0.8) is not None, f"No Flare server at {flare_url}"),
             "ollama": state(bool(host), ollama_reason),
             "auto": state(True, ""),
@@ -704,6 +739,8 @@ def _probe_model_availability(force_refresh: bool = False) -> Dict[str, Any]:
         "ollama_installed": installed,
         "lemonade_url": lemonade_url,
         "lemonade_installed": lemonade_installed,
+        "vllm_url": vllm_url,
+        "vllm_installed": vllm_installed,
     }
 
 
@@ -963,6 +1000,108 @@ def _get_hf_hub():
     return hf_hub
 
 
+def _get_hardware_fabric():
+    try:
+        from src.memoryos import hardware_fabric
+    except ImportError:
+        from memoryos import hardware_fabric
+    return hardware_fabric
+
+
+_LOCAL_BRIDGE_INSTANCE: Any = None
+_LOCAL_BRIDGE_LOCK = threading.Lock()
+
+
+def _get_local_context_bridge():
+    global _LOCAL_BRIDGE_INSTANCE
+    try:
+        from src.memoryos.local_context_bridge import LocalContextBridge
+    except ImportError:
+        from memoryos.local_context_bridge import LocalContextBridge
+    with _LOCAL_BRIDGE_LOCK:
+        if _LOCAL_BRIDGE_INSTANCE is None:
+            _LOCAL_BRIDGE_INSTANCE = LocalContextBridge(
+                manifest_path=REPO_ROOT / "workspace_manifest.json",
+                db_path=_get_studio_db_path(),
+            )
+        return _LOCAL_BRIDGE_INSTANCE
+
+
+_GW_CACHE_INSTANCE: Any = None
+_GW_CACHE_DB_PATH: Optional[Path] = None
+_GW_CACHE_LOCK = threading.Lock()
+_COOLDOWN_RING: Any = None
+_FAILOVER_LOG: Any = None
+
+
+def _get_gateway_cache():
+    global _GW_CACHE_INSTANCE, _GW_CACHE_DB_PATH
+    try:
+        from src.memoryos.gateway_cache import GatewayPromptCache
+    except ImportError:
+        from memoryos.gateway_cache import GatewayPromptCache
+    cur_db = _get_studio_db_path()
+    with _GW_CACHE_LOCK:
+        if _GW_CACHE_INSTANCE is None or _GW_CACHE_DB_PATH != cur_db:
+            _GW_CACHE_INSTANCE = GatewayPromptCache(db_path=cur_db)
+            _GW_CACHE_DB_PATH = cur_db
+        return _GW_CACHE_INSTANCE
+
+
+def _get_cooldown_ring():
+    global _COOLDOWN_RING
+    if _COOLDOWN_RING is None:
+        try:
+            from src.memoryos.gateway_cache import ProviderCooldownRing
+        except ImportError:
+            from memoryos.gateway_cache import ProviderCooldownRing
+        _COOLDOWN_RING = ProviderCooldownRing()
+    return _COOLDOWN_RING
+
+
+def _get_failover_log():
+    global _FAILOVER_LOG
+    if _FAILOVER_LOG is None:
+        try:
+            from src.memoryos.gateway_cache import FailoverAuditLog
+        except ImportError:
+            from memoryos.gateway_cache import FailoverAuditLog
+        _FAILOVER_LOG = FailoverAuditLog()
+    return _FAILOVER_LOG
+
+
+def tokenlab_systemone(
+    state: Dict[str, Any],
+    questions: Dict[str, Any],
+    model: str = "Clef",
+    images: Optional[List[str]] = None,
+    timeout: int = 120,
+) -> Dict[str, Any]:
+    """Call AMD Token Lab's calibrated decision endpoint (/v1/systemone)."""
+    api_key, base_url = _get_tokenlab_credentials()
+    if not api_key:
+        return {"ok": False, "error": "TOKENLAB_API_KEY not configured"}
+    root = (base_url or "https://api.tokenlab.amd.com/v1").rstrip("/")
+    url = f"{root}/systemone" if root.endswith("/v1") else f"{root}/v1/systemone"
+    body: Dict[str, Any] = {"model": model, "state": state, "questions": questions}
+    if images:
+        body["images"] = images
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(body).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return {"ok": True, "data": json.loads(resp.read().decode("utf-8"))}
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}
+
+
 def _get_ops_ledger():
     try:
         from src.memoryos.ops_console import OperationsLedger
@@ -985,6 +1124,57 @@ def _get_recovery_manager():
     except ImportError:
         from memoryos.control_plane import RecoveryManager
     return RecoveryManager(db_path=_get_studio_db_path())
+
+
+def _get_capsule_engine():
+    try:
+        from src.memoryos.carbon_capsule import CapsuleEngine
+    except ImportError:
+        from memoryos.carbon_capsule import CapsuleEngine
+    return CapsuleEngine(db_path=_get_studio_db_path(), ledger=_get_control_plane_ledger())
+
+
+def _get_trust_receipt_store():
+    try:
+        from src.memoryos.trust_receipts import TrustReceiptStore
+    except ImportError:
+        from memoryos.trust_receipts import TrustReceiptStore
+    return TrustReceiptStore(db_path=_get_studio_db_path())
+
+
+def _collect_capsule_snapshots(objective: str) -> Tuple[Dict[str, Any], Dict[str, Any], List[Dict[str, Any]], Any]:
+    from dataclasses import asdict
+
+    gpu_profile = asdict(MultiGPUDetector.get_active_profile())
+    models_info = _probe_model_availability()
+    vault_facts: List[Dict[str, Any]] = []
+    try:
+        if objective.strip():
+            vault_facts = _get_memory_vault().recall(objective, limit=5)
+    except Exception:
+        vault_facts = []
+    return gpu_profile, models_info, vault_facts, _get_frank_model()
+
+
+_PENDING_GATED_CHAT_CTX: Dict[str, Dict[str, Any]] = {}
+_PENDING_GATED_CHAT_LOCK = threading.Lock()
+
+
+def _stash_gated_chat_context(op_id: str, ctx: Dict[str, Any]) -> None:
+    if not op_id:
+        return
+    with _PENDING_GATED_CHAT_LOCK:
+        if len(_PENDING_GATED_CHAT_CTX) >= 128:
+            oldest_key = next(iter(_PENDING_GATED_CHAT_CTX))
+            _PENDING_GATED_CHAT_CTX.pop(oldest_key, None)
+        _PENDING_GATED_CHAT_CTX[op_id] = dict(ctx)
+
+
+def _pop_gated_chat_context(op_id: str) -> Optional[Dict[str, Any]]:
+    if not op_id:
+        return None
+    with _PENDING_GATED_CHAT_LOCK:
+        return _PENDING_GATED_CHAT_CTX.pop(op_id, None)
 
 
 _CIRCUIT_BREAKERS: Dict[str, Any] = {}
@@ -1011,6 +1201,10 @@ def _list_circuit_breakers() -> List[Dict[str, Any]]:
 
 
 def _reset_circuit_breaker(provider_key: Optional[str] = None) -> List[Dict[str, Any]]:
+    try:
+        _get_cooldown_ring().clear(provider_key)
+    except Exception:
+        pass
     with _CB_LOCK:
         if provider_key:
             cb = _CIRCUIT_BREAKERS.get(provider_key)
@@ -1098,10 +1292,85 @@ def _connect_studio_sessions_db(db_path: Optional[Path] = None) -> Any:
         """
     )
     conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS studio_sent_files (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id TEXT NOT NULL REFERENCES studio_sessions(id) ON DELETE CASCADE,
+            filename TEXT NOT NULL,
+            source TEXT NOT NULL DEFAULT 'upload',
+            size_bytes INTEGER NOT NULL DEFAULT 0,
+            saved_path TEXT DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_studio_messages_session ON studio_messages(session_id, id)"
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_studio_sent_files_session ON studio_sent_files(session_id, id)"
     )
     conn.commit()
     return conn
+
+
+def _list_studio_sent_files(limit: int = 50, db_path: Optional[Path] = None) -> List[Dict[str, Any]]:
+    try:
+        conn = _connect_studio_sessions_db(db_path)
+        try:
+            rows = conn.execute(
+                """
+                SELECT id, session_id, filename, source, size_bytes, saved_path, created_at
+                FROM studio_sent_files
+                ORDER BY id DESC
+                LIMIT ?
+                """,
+                (max(1, min(200, int(limit))),),
+            ).fetchall()
+            return [dict(r) for r in rows]
+        finally:
+            conn.close()
+    except Exception:
+        return []
+
+
+_SSE_REPLAY_LOCK = threading.Lock()
+_SSE_REPLAY_STREAMS: Dict[str, Dict[str, Any]] = {}
+
+
+def _record_sse_event(op_id: Optional[str], event_type: str, data: Dict[str, Any]) -> int:
+    if not op_id:
+        return 0
+    with _SSE_REPLAY_LOCK:
+        entry = _SSE_REPLAY_STREAMS.get(op_id)
+        if entry is None:
+            if len(_SSE_REPLAY_STREAMS) >= 24:
+                oldest = next(iter(_SSE_REPLAY_STREAMS))
+                _SSE_REPLAY_STREAMS.pop(oldest, None)
+            entry = {"op_id": op_id, "seq": 0, "done": False, "events": []}
+            _SSE_REPLAY_STREAMS[op_id] = entry
+        entry["seq"] += 1
+        seq = entry["seq"]
+        entry["events"].append({"seq": seq, "event": event_type, "data": data})
+        if len(entry["events"]) > 1500:
+            entry["events"] = entry["events"][-1500:]
+        if event_type in ("done", "error"):
+            entry["done"] = True
+        return seq
+
+
+def _get_sse_replay(op_id: str, after_seq: int = 0) -> Optional[Dict[str, Any]]:
+    with _SSE_REPLAY_LOCK:
+        entry = _SSE_REPLAY_STREAMS.get(op_id)
+        if entry is None:
+            return None
+        evts = [e for e in entry["events"] if e["seq"] > after_seq]
+        return {
+            "op_id": op_id,
+            "last_seq": entry["seq"],
+            "done": entry["done"],
+            "events": evts,
+        }
 
 
 def _list_studio_sessions(limit: int = 40, db_path: Optional[Path] = None) -> List[Dict[str, Any]]:
@@ -1148,7 +1417,20 @@ def _get_studio_session_detail(session_id: str, db_path: Optional[Path] = None) 
                 """,
                 (session_id,),
             ).fetchall()
-            return {"session": dict(sess), "messages": [dict(m) for m in msgs]}
+            files = conn.execute(
+                """
+                SELECT id, session_id, filename, source, size_bytes, saved_path, created_at
+                FROM studio_sent_files
+                WHERE session_id = ?
+                ORDER BY id ASC
+                """,
+                (session_id,),
+            ).fetchall()
+            return {
+                "session": dict(sess),
+                "messages": [dict(m) for m in msgs],
+                "sent_files": [dict(f) for f in files],
+            }
         finally:
             conn.close()
     except Exception:
@@ -1200,6 +1482,91 @@ def _upsert_studio_session(
         conn.close()
 
 
+def _persist_sent_files_for_turn(
+    sid: str,
+    uploaded_files: Optional[List[Any]] = None,
+    workspace_files: Optional[List[Any]] = None,
+    has_image: bool = False,
+    db_path: Optional[Path] = None,
+) -> Tuple[str, List[Dict[str, Any]]]:
+    """Persist uploaded files to outputs/uploads/<sid>/ and record sent files in SQLite."""
+    from datetime import datetime, timezone
+
+    now = datetime.now(timezone.utc).isoformat()
+    recorded: List[Dict[str, Any]] = []
+    labels: List[str] = []
+
+    if isinstance(uploaded_files, list):
+        up_dir = REPO_ROOT / "outputs" / "uploads" / sid
+        for item in uploaded_files[:12]:
+            if not isinstance(item, dict):
+                continue
+            raw_name = Path(str(item.get("name") or "attachment.txt")).name
+            safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", raw_name)[:80] or "attachment.txt"
+            content_str = str(item.get("content") or "")
+            raw_bytes = content_str.encode("utf-8", errors="replace")
+            saved_rel = ""
+            try:
+                up_dir.mkdir(parents=True, exist_ok=True)
+                dest = up_dir / safe_name
+                dest.write_bytes(raw_bytes)
+                saved_rel = str(dest.relative_to(REPO_ROOT)).replace("\\", "/")
+            except Exception:
+                saved_rel = ""
+            recorded.append({
+                "filename": safe_name,
+                "source": "upload",
+                "size_bytes": len(raw_bytes),
+                "saved_path": saved_rel,
+                "created_at": now,
+            })
+            labels.append(f"file:{safe_name}")
+
+    if isinstance(workspace_files, list):
+        for wf in workspace_files[:20]:
+            w_str = str(wf or "").strip()
+            if not w_str:
+                continue
+            recorded.append({
+                "filename": w_str,
+                "source": "workspace",
+                "size_bytes": 0,
+                "saved_path": w_str,
+                "created_at": now,
+            })
+            labels.append(f"ws:{w_str}")
+
+    if has_image:
+        recorded.append({
+            "filename": "attached_image.png",
+            "source": "image",
+            "size_bytes": 0,
+            "saved_path": "",
+            "created_at": now,
+        })
+        labels.append("img:attached_image")
+
+    if recorded:
+        try:
+            conn = _connect_studio_sessions_db(db_path)
+            try:
+                for rec in recorded:
+                    conn.execute(
+                        """
+                        INSERT INTO studio_sent_files (session_id, filename, source, size_bytes, saved_path, created_at)
+                        VALUES (?, ?, ?, ?, ?, ?)
+                        """,
+                        (sid, rec["filename"], rec["source"], rec["size_bytes"], rec["saved_path"], rec["created_at"]),
+                    )
+                conn.commit()
+            finally:
+                conn.close()
+        except Exception:
+            pass
+
+    return "|".join(labels), recorded
+
+
 def _append_studio_turn(
     session_id: Optional[str],
     target: str,
@@ -1207,15 +1574,27 @@ def _append_studio_turn(
     assistant_text: str,
     reasoning: str = "",
     meta_label: str = "",
+    user_meta: str = "",
+    uploaded_files: Optional[List[Any]] = None,
+    workspace_files: Optional[List[Any]] = None,
+    has_image: bool = False,
     db_path: Optional[Path] = None,
 ) -> str:
-    """Ensure session exists and append both user prompt and assistant response atomically."""
+    """Ensure session exists and append both user prompt (with any sent files) and assistant response atomically."""
     from datetime import datetime, timezone
 
     now = datetime.now(timezone.utc).isoformat()
     first_title = " ".join((user_text or "Studio Session").split())[:52] or "Studio Session"
     sess = _upsert_studio_session(session_id=session_id, title=None if session_id else first_title, target=target, db_path=db_path)
     sid = str(sess["id"])
+    file_meta, _ = _persist_sent_files_for_turn(
+        sid=sid,
+        uploaded_files=uploaded_files,
+        workspace_files=workspace_files,
+        has_image=has_image,
+        db_path=db_path,
+    )
+    effective_user_meta = user_meta or file_meta
     try:
         conn = _connect_studio_sessions_db(db_path)
         try:
@@ -1226,8 +1605,8 @@ def _append_studio_turn(
             else:
                 conn.execute("UPDATE studio_sessions SET updated_at = ? WHERE id = ?", (now, sid))
             conn.execute(
-                "INSERT INTO studio_messages (session_id, role, content, reasoning, meta_label, created_at) VALUES (?, 'user', ?, '', '', ?)",
-                (sid, str(user_text or ""), now),
+                "INSERT INTO studio_messages (session_id, role, content, reasoning, meta_label, created_at) VALUES (?, 'user', ?, '', ?, ?)",
+                (sid, str(user_text or ""), str(effective_user_meta or ""), now),
             )
             if assistant_text:
                 conn.execute(
@@ -1263,6 +1642,7 @@ def _record_studio_inference(
     prompt_chars: int,
     latency_ms: float,
     success: bool = True,
+    tokens_out: Optional[int] = None,
 ) -> None:
     """Persist completed Jupiter Studio turns to QuietAdvisorDB for real health/telemetry."""
     try:
@@ -1270,48 +1650,50 @@ def _record_studio_inference(
         from datetime import datetime, timezone
         from src.memoryos.quiet_advisor_db import QuietAdvisorDB
 
-        db_path = REPO_ROOT / "QuietAdvisorDB.sqlite"
-        if not db_path.exists():
-            return
-        prof = MultiGPUDetector.get_active_profile()
-        used_vram = int(getattr(prof, "used_vram_mb", 0) or 0) if is_local_exec else 0
-        est_tokens = max(1, int(prompt_chars // 4))
-        tps = round((est_tokens / max(latency_ms / 1000.0, 0.05)), 1) if success else 0.0
-        conn = sqlite3.connect(db_path, timeout=1.0)
+        db_path = _get_studio_db_path()
+        db_path.parent.mkdir(parents=True, exist_ok=True)
         try:
             db = QuietAdvisorDB(db_path)
             db.close()
         except Exception:
             pass
-        conn.execute(
-            """
-            INSERT INTO memoryos_inference_log (
-                user_id, session_id, timestamp, model_id,
-                context_tokens_provided, context_tokens_used,
-                time_to_first_token_ms, total_latency_ms, tokens_per_second,
-                gpu_id, gpu_utilization_percent, gpu_temperature_celsius,
-                gpu_memory_used_mb, cache_hit, speculative_hit, error_occurred
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?)
-            """,
-            (
-                "studio-user",
-                "jupiter-studio",
-                datetime.now(timezone.utc).isoformat(),
-                str(model_id or "unknown")[:120],
-                max(4096, est_tokens),
-                est_tokens,
-                round(float(latency_ms) * 0.25, 2),
-                round(float(latency_ms), 2),
-                tps,
-                "local-host" if is_local_exec else "cloud-offload",
-                float(getattr(prof, "utilization_pct", 0.0) or 0.0),
-                float(getattr(prof, "temperature_c", 0.0) or 0.0),
-                used_vram,
-                0 if success else 1,
-            ),
-        )
-        conn.commit()
-        conn.close()
+        if not db_path.exists():
+            return
+        prof = MultiGPUDetector.get_active_profile()
+        used_vram = int(getattr(prof, "used_vram_mb", 0) or 0) if is_local_exec else 0
+        est_tokens = max(1, int(prompt_chars // 4))
+        out_toks = int(tokens_out) if (tokens_out is not None and int(tokens_out) > 0) else est_tokens
+        tps = round((out_toks / max(latency_ms / 1000.0, 0.05)), 1) if success else 0.0
+        with closing(sqlite3.connect(db_path, timeout=2.0)) as conn:
+            conn.execute("PRAGMA busy_timeout=3000")
+            conn.execute(
+                """
+                INSERT INTO memoryos_inference_log (
+                    user_id, session_id, timestamp, model_id,
+                    context_tokens_provided, context_tokens_used,
+                    time_to_first_token_ms, total_latency_ms, tokens_per_second,
+                    gpu_id, gpu_utilization_percent, gpu_temperature_celsius,
+                    gpu_memory_used_mb, error_flag
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    "studio-user",
+                    "jupiter-studio",
+                    datetime.now(timezone.utc).isoformat(),
+                    str(model_id or "unknown")[:120],
+                    max(4096, est_tokens),
+                    est_tokens,
+                    round(float(latency_ms) * 0.25, 2),
+                    round(float(latency_ms), 2),
+                    tps,
+                    "local-host" if is_local_exec else "cloud-offload",
+                    float(getattr(prof, "utilization_pct", 0.0) or 0.0),
+                    float(getattr(prof, "temperature_c", 0.0) or 0.0),
+                    used_vram,
+                    0 if success else 1,
+                ),
+            )
+            conn.commit()
     except Exception:
         pass
 
@@ -1334,16 +1716,15 @@ def _compute_live_health(prof: Any) -> Dict[str, Any]:
         temp_c = getattr(prof, "temperature_c", 0.0)
 
         logs: List[InferenceLog] = []
-        db_path = REPO_ROOT / "QuietAdvisorDB.sqlite"
+        db_path = _get_studio_db_path()
         if db_path.exists():
             try:
                 import sqlite3
-                conn = sqlite3.connect(db_path, timeout=1.0)
-                rows = conn.execute(
-                    "SELECT model_id, context_tokens_provided, context_tokens_used, total_latency_ms, "
-                    "tokens_per_second, error_occurred FROM memoryos_inference_log ORDER BY id DESC LIMIT 12"
-                ).fetchall()
-                conn.close()
+                with closing(sqlite3.connect(db_path, timeout=1.0)) as conn:
+                    rows = conn.execute(
+                        "SELECT model_id, context_tokens_provided, context_tokens_used, total_latency_ms, "
+                        "tokens_per_second, error_flag FROM memoryos_inference_log ORDER BY id DESC LIMIT 12"
+                    ).fetchall()
                 for r in rows:
                     logs.append(
                         InferenceLog(
@@ -1383,6 +1764,217 @@ def _compute_live_health(prof: Any) -> Dict[str, Any]:
         return compute_workstation_health(logs, vram_capacity_mb=cap)
     except Exception:
         return {"score": 100, "grade": "A", "status": "healthy", "components": {"vram_headroom": 100.0, "thermal_headroom": 100.0}}
+
+
+_TELEM_RING_LOCK = threading.Lock()
+_HARDWARE_TELEMETRY_RING: deque[Dict[str, Any]] = deque(maxlen=60)
+_LAST_RING_SAMPLE_MONO: float = 0.0
+
+
+def _percentile(sorted_vals: List[float], pct: float) -> float:
+    if not sorted_vals:
+        return 0.0
+    if len(sorted_vals) == 1:
+        return round(sorted_vals[0], 2)
+    idx = (len(sorted_vals) - 1) * max(0.0, min(1.0, pct / 100.0))
+    lo = int(math.floor(idx))
+    hi = int(math.ceil(idx))
+    if lo == hi:
+        return round(sorted_vals[lo], 2)
+    frac = idx - lo
+    return round(sorted_vals[lo] * (1.0 - frac) + sorted_vals[hi] * frac, 2)
+
+
+def _sample_hardware_telemetry(force: bool = False) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
+    """Capture live GPU/RAM sample into bounded ring buffer for Control Centre sparklines."""
+    global _LAST_RING_SAMPLE_MONO
+    prof = MultiGPUDetector.get_active_profile()
+    footprint = _get_hardware_fabric().measure_process_footprint()
+    total_vram = max(0, int(getattr(prof, "total_vram_mb", 0) or 0))
+    used_vram = max(0, int(getattr(prof, "used_vram_mb", 0) or 0))
+    free_vram = max(0, int(getattr(prof, "free_vram_mb", 0) or 0))
+    vram_pct = round((used_vram / total_vram) * 100.0, 1) if total_vram > 0 else 0.0
+    util_pct = round(float(getattr(prof, "utilization_pct", 0.0) or 0.0), 1)
+    temp_raw = getattr(prof, "temperature_c", None)
+    temp_c = round(float(temp_raw), 1) if isinstance(temp_raw, (int, float)) else None
+    power_raw = getattr(prof, "power_watts", None)
+    power_w = round(float(power_raw), 1) if isinstance(power_raw, (int, float)) else None
+
+    current = {
+        "ts": time.strftime("%H:%M:%S", time.gmtime()),
+        "vendor": str(getattr(prof, "vendor", "cpu_fallback")),
+        "device_name": str(getattr(prof, "device_name", "CPU Mode")),
+        "telemetry_source": str(getattr(prof, "telemetry_source", "hardware_topology")),
+        "total_vram_mb": total_vram,
+        "used_vram_mb": used_vram,
+        "free_vram_mb": free_vram,
+        "vram_pct": vram_pct,
+        "utilization_pct": util_pct,
+        "temperature_c": temp_c,
+        "power_watts": power_w,
+        "process_rss_mb": float(footprint.get("process_rss_mb") or 0.0),
+        "pid_compute_vram_mb": float(footprint.get("pid_compute_vram_mb") or 0.0),
+        "system_ram_used_pct": float(footprint.get("system_ram_used_pct") or 0.0),
+        "system_ram_available_mb": int(footprint.get("system_ram_available_mb") or 0),
+        "system_ram_total_mb": int(footprint.get("system_ram_total_mb") or 0),
+    }
+
+    now_mono = time.monotonic()
+    with _TELEM_RING_LOCK:
+        if force or not _HARDWARE_TELEMETRY_RING or (now_mono - _LAST_RING_SAMPLE_MONO) >= 1.0:
+            _HARDWARE_TELEMETRY_RING.append({
+                "ts": current["ts"],
+                "vram_pct": vram_pct,
+                "used_vram_mb": used_vram,
+                "utilization_pct": util_pct,
+                "temperature_c": temp_c,
+                "rss_mb": current["process_rss_mb"],
+                "ram_used_pct": current["system_ram_used_pct"],
+            })
+            _LAST_RING_SAMPLE_MONO = now_mono
+        history = list(_HARDWARE_TELEMETRY_RING)
+    return current, history
+
+
+def _build_live_telemetry_payload(force_sample: bool = False) -> Dict[str, Any]:
+    """Assemble live GPU/load gauges, hardware sparkline history, token throughput, and latency distribution."""
+    import sqlite3
+
+    current, history = _sample_hardware_telemetry(force=force_sample)
+
+    tps_series: List[float] = []
+    inf_latencies: List[float] = []
+    error_count = 0
+    total_inferences = 0
+
+    db_path = _get_studio_db_path()
+    if db_path.exists():
+        try:
+            with closing(sqlite3.connect(db_path, timeout=1.5)) as conn:
+                conn.row_factory = sqlite3.Row
+                rows = conn.execute(
+                    """
+                    SELECT total_latency_ms, tokens_per_second, error_flag
+                    FROM memoryos_inference_log
+                    ORDER BY id DESC
+                    LIMIT 40
+                    """
+                ).fetchall()
+            chronological = list(reversed(rows))
+            total_inferences = len(chronological)
+            for r in chronological:
+                lat = float(r["total_latency_ms"] or 0.0)
+                tps = float(r["tokens_per_second"] or 0.0)
+                err = int(r["error_flag"] or 0)
+                if err:
+                    error_count += 1
+                if lat >= 0:
+                    inf_latencies.append(round(lat, 2))
+                if tps > 0:
+                    tps_series.append(round(tps, 1))
+        except Exception:
+            pass
+
+    # Merge recent OperationsLedger latencies when inference log is sparse
+    ops_latencies: List[float] = []
+    try:
+        recent_ops = _get_ops_ledger().list_recent(limit=40)
+        for op in reversed(recent_ops):
+            lat = float(op.get("latency_ms") or 0.0)
+            if lat > 0:
+                ops_latencies.append(round(lat, 2))
+    except Exception:
+        pass
+
+    lat_series = inf_latencies if inf_latencies else ops_latencies
+    sorted_lat = sorted(lat_series)
+    buckets = [
+        {"label": "<50ms", "count": sum(1 for v in sorted_lat if v < 50.0)},
+        {"label": "50-500ms", "count": sum(1 for v in sorted_lat if 50.0 <= v < 500.0)},
+        {"label": "0.5-2s", "count": sum(1 for v in sorted_lat if 500.0 <= v < 2000.0)},
+        {"label": "2-10s", "count": sum(1 for v in sorted_lat if 2000.0 <= v < 10000.0)},
+        {"label": ">=10s", "count": sum(1 for v in sorted_lat if v >= 10000.0)},
+    ]
+
+    avg_tps = round(sum(tps_series) / len(tps_series), 1) if tps_series else 0.0
+    peak_tps = round(max(tps_series), 1) if tps_series else 0.0
+    avg_ms = round(sum(sorted_lat) / len(sorted_lat), 2) if sorted_lat else 0.0
+
+    return {
+        "ok": True,
+        "current": current,
+        "history": history,
+        "throughput": {
+            "tps_series": tps_series,
+            "avg_tps": avg_tps,
+            "peak_tps": peak_tps,
+            "total_inferences": total_inferences,
+            "error_count": error_count,
+        },
+        "latency": {
+            "series_ms": lat_series,
+            "sample_count": len(sorted_lat),
+            "p50_ms": _percentile(sorted_lat, 50.0),
+            "p95_ms": _percentile(sorted_lat, 95.0),
+            "p99_ms": _percentile(sorted_lat, 99.0),
+            "avg_ms": avg_ms,
+            "min_ms": round(sorted_lat[0], 2) if sorted_lat else 0.0,
+            "max_ms": round(sorted_lat[-1], 2) if sorted_lat else 0.0,
+            "buckets": buckets,
+        },
+    }
+
+
+def _probe_amd_devcloud_status() -> Dict[str, Any]:
+    """Inspect local SSH public key readiness and live MI300X vLLM tunnel on :8000."""
+    _, vllm_url = _get_local_vllm_credentials()
+    models_resp = _http_ok(f"{vllm_url}/models", timeout=0.6)
+    remote_models: List[str] = []
+    if isinstance(models_resp, dict):
+        for item in models_resp.get("data") or []:
+            if isinstance(item, dict) and item.get("id"):
+                remote_models.append(str(item["id"]))
+    tunnel_active = models_resp is not None
+
+    ssh_dir = Path.home() / ".ssh"
+    pubkey_path = ssh_dir / "id_ed25519.pub"
+    ssh_pubkey = ""
+    for cand_key in (ssh_dir / "id_ed25519.pub", ssh_dir / "id_ecdsa.pub", ssh_dir / "id_rsa.pub"):
+        if cand_key.is_file():
+            try:
+                lines = [ln.strip() for ln in cand_key.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
+                if lines:
+                    pubkey_path = cand_key
+                    ssh_pubkey = lines[0]
+                    break
+            except Exception:
+                pass
+
+    do_tok = os.getenv("DIGITALOCEAN_API_TOKEN", "").strip()
+    do_token_configured = _is_configured_key(do_tok, "dop_v1_your-digitalocean-api-token-here")
+    script_exists = (REPO_ROOT / "scripts" / "connect_amd_devcloud.sh").is_file()
+
+    return {
+        "ok": True,
+        "tunnel_active": tunnel_active,
+        "vllm_url": vllm_url,
+        "remote_models": remote_models,
+        "ssh_binary_found": bool(shutil.which("ssh")),
+        "ssh_key_ready": bool(ssh_pubkey),
+        "ssh_pubkey_path": str(pubkey_path),
+        "ssh_pubkey": ssh_pubkey,
+        "do_api_token_configured": do_token_configured,
+        "script_path": "./scripts/connect_amd_devcloud.sh",
+        "script_exists": script_exists,
+        "connect_cmd": "./scripts/connect_amd_devcloud.sh <DROPLET_IP> Qwen/Qwen2.5-72B-Instruct",
+        "check_cmd": "./scripts/connect_amd_devcloud.sh --check",
+        "droplet_spec": {
+            "size": "gpu-mi300x1-192gb-devcloud",
+            "image": "amddeveloperclou-rocm102",
+            "region": "atl1",
+            "vram_gb": 192,
+        },
+    }
 
 
 class JupiterStudioHTTPServer(ThreadingHTTPServer):
@@ -1772,11 +2364,68 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
                 return
 
             if route == "/api/health":
-                self._send_json({"status": "ok", "version": "2.2.1"})
+                hf_mod = _get_hardware_fabric()
+                self._send_json({"status": "ok", "version": "2.3.0", "footprint": hf_mod.measure_process_footprint()})
+                return
+
+            if route == "/api/telemetry/live":
+                qs = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path or "/").query)
+                force_flag = str((qs.get("force") or ["0"])[0] or "0").strip().lower() in {"1", "true", "yes"}
+                self._send_json(_build_live_telemetry_payload(force_sample=force_flag))
+                return
+
+            if route == "/api/devcloud/status":
+                self._send_json(_probe_amd_devcloud_status())
+                return
+
+            if route == "/api/fabric/status":
+                hf_mod = _get_hardware_fabric()
+                qs = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path or "/").query)
+                probe_wsl = str((qs.get("probe_wsl") or ["0"])[0] or "0").strip().lower() in {"1", "true", "yes"}
+                probe_acc = str((qs.get("probe_acc") or ["1"])[0] or "1").strip().lower() not in {"0", "false", "no"}
+                self._send_json(hf_mod.get_hardware_fabric_snapshot(probe_wsl_cli=probe_wsl, probe_accelerators=probe_acc))
+                return
+
+            if route == "/api/fabric/resources":
+                hf_mod = _get_hardware_fabric()
+                self._send_json(hf_mod.inspect_os_resources(ollama_host=_resolve_ollama_host() or "http://127.0.0.1:11434"))
+                return
+
+            if route == "/api/gateway/status":
+                cache_stats = _get_gateway_cache().stats()
+                cooldowns = _get_cooldown_ring().status()
+                events = _get_failover_log().list_recent(limit=20)
+                self._send_json({
+                    "ok": True,
+                    "endpoints": {
+                        "openai_v1": "/v1/chat/completions",
+                        "embeddings_v1": "/v1/embeddings",
+                        "anthropic_v1": "/v1/messages",
+                        "models_v1": "/v1/models",
+                        "mcp_stdio": "python -B -m src.memoryos.mcp_stdio",
+                    },
+                    "cache": cache_stats,
+                    "cooldowns": cooldowns,
+                    "recent_events": events,
+                })
+                return
+
+            if route.startswith("/api/chat/resume/"):
+                op_id = route[len("/api/chat/resume/"):].strip("/")
+                qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query or "")
+                try:
+                    after_seq = int((qs.get("after") or [self.headers.get("Last-Event-ID") or "0"])[0])
+                except Exception:
+                    after_seq = 0
+                replay = _get_sse_replay(op_id, after_seq=after_seq)
+                if replay is None:
+                    self._send_json({"error": "Stream not found", "op_id": op_id}, status=404)
+                    return
+                self._send_json(replay)
                 return
 
             if route == "/api/sessions":
-                self._send_json({"sessions": _list_studio_sessions()})
+                self._send_json({"sessions": _list_studio_sessions(), "sent_files": _list_studio_sent_files()})
                 return
 
             if route.startswith("/api/sessions/"):
@@ -1866,10 +2515,32 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
                 online = [k for k, v in providers.items() if k != "auto" and isinstance(v, dict) and v.get("ready")]
                 self._send_json({
                     "runs": ledger.list_recent(limit=25),
+                    "total_runs": ledger.count_runs(),
                     "resources_online": len(online),
                     "online_providers": online,
                     "hardware": asdict(MultiGPUDetector.get_active_profile()),
                 })
+                return
+
+            if route.startswith("/api/ops/run/"):
+                op_id = urllib.parse.unquote(route[len("/api/ops/run/"):]).strip("/")
+                if not op_id:
+                    self._send_json({"error": "Provide op_id"}, status=400)
+                    return
+                run_doc = _get_ops_ledger().get_run(op_id)
+                if not run_doc:
+                    self._send_json({"error": "Operation run not found", "op_id": op_id}, status=404)
+                    return
+                session_summary = None
+                if run_doc.get("session_id"):
+                    detail = _get_studio_session_detail(str(run_doc["session_id"]))
+                    if detail:
+                        session_summary = {
+                            "session": detail.get("session"),
+                            "message_count": len(detail.get("messages") or []),
+                            "sent_files": detail.get("sent_files") or [],
+                        }
+                self._send_json({"ok": True, "run": run_doc, "session_summary": session_summary})
                 return
 
             if route == "/api/ledger/verify":
@@ -1903,6 +2574,194 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
                 })
                 return
 
+            if route == "/api/capsules/status":
+                try:
+                    from src.memoryos.carbon_capsule import pack_frank_weights
+                except ImportError:
+                    from memoryos.carbon_capsule import pack_frank_weights
+                eng = _get_capsule_engine()
+                summary = eng.summary()
+                fm_packed = pack_frank_weights(_get_frank_model())
+                self._send_json({
+                    "ok": True,
+                    **summary,
+                    "frank_weights": {
+                        "model_name": fm_packed["model_name"],
+                        "version": fm_packed["version"],
+                        "param_count": fm_packed["param_count"],
+                        "weights_sha256": fm_packed["weights_sha256"],
+                    },
+                    "pending_gates": eng.list_runs(status="AWAITING_GATE", limit=20, oldest_first=True),
+                    "paused_drains": eng.list_runs(status="PAUSED_DRAIN", limit=20, oldest_first=True),
+                    "approved_pending_resume": eng.list_runs(status="GATE_APPROVED", limit=20, oldest_first=True),
+                    "recent_capsules": eng.list_runs(limit=30),
+                })
+                return
+
+            if route.startswith("/api/capsules/") and route != "/api/capsules/status":
+                try:
+                    from src.memoryos.carbon_capsule import is_valid_op_id
+                except ImportError:
+                    from memoryos.carbon_capsule import is_valid_op_id
+                sub = route[len("/api/capsules/"):].strip("/")
+                is_export = False
+                if sub.endswith("/export"):
+                    sub = sub[:-len("/export")].strip("/")
+                    is_export = True
+                op_id_val = urllib.parse.unquote(sub)
+                if not is_valid_op_id(op_id_val):
+                    self._send_json({"error": "Invalid capsule op_id"}, status=400)
+                    return
+                eng = _get_capsule_engine()
+                if is_export:
+                    cap_doc = eng.export_capsule(op_id_val)
+                    if cap_doc is None:
+                        self._send_json({"error": "Capsule not found", "op_id": op_id_val}, status=404)
+                        return
+                    qs = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path or "/").query)
+                    if str((qs.get("download") or ["0"])[0]).strip().lower() in ("1", "true", "yes"):
+                        raw_bytes = json.dumps(cap_doc, indent=2).encode("utf-8")
+                        safe_fname = re.sub(r"[^A-Za-z0-9_.-]", "_", op_id_val) + ".jproof.json"
+                        self.send_response(HTTPStatus.OK)
+                        self.send_header("Content-Type", "application/json; charset=utf-8")
+                        self.send_header("Content-Disposition", f'attachment; filename="{safe_fname}"')
+                        self.send_header("Content-Length", str(len(raw_bytes)))
+                        self._send_security_headers()
+                        self.end_headers()
+                        self._write_bytes(raw_bytes)
+                        return
+                    self._send_json(cap_doc)
+                    return
+                run_doc = eng.get_run(op_id_val)
+                if run_doc is None:
+                    self._send_json({"error": "Capsule not found", "op_id": op_id_val}, status=404)
+                    return
+                self._send_json({"ok": True, "capsule_run": run_doc})
+                return
+
+            if route == "/api/acp/manifest":
+                try:
+                    from src.memoryos.acp_stdio import (
+                        DEFAULT_REGISTRY_MANIFEST_PATH,
+                        build_acp_connector_snippets,
+                        load_acp_registry_manifest,
+                    )
+                except ImportError:
+                    from memoryos.acp_stdio import (
+                        DEFAULT_REGISTRY_MANIFEST_PATH,
+                        build_acp_connector_snippets,
+                        load_acp_registry_manifest,
+                    )
+                cand_manifest = REPO_ROOT / "registry" / "jupiter-frank" / "agent.json"
+                if not cand_manifest.is_file():
+                    cand_manifest = DEFAULT_REGISTRY_MANIFEST_PATH
+                manifest_doc = load_acp_registry_manifest(cand_manifest)
+                host_hdr = self._get_header("Host").strip() or f"127.0.0.1:{PORT}"
+                studio_url = f"http://{host_hdr}"
+                snippets = build_acp_connector_snippets(repo_root=REPO_ROOT, studio_url=studio_url)
+                self._send_json({
+                    "ok": True,
+                    "valid": True,
+                    "manifest": manifest_doc,
+                    "connectors": snippets,
+                })
+                return
+
+            if route == "/api/trust-receipts":
+                store = _get_trust_receipt_store()
+                self._send_json({
+                    "ok": True,
+                    **store.summary(),
+                    "recent_receipts": store.list_receipts(limit=30),
+                })
+                return
+
+            if route.startswith("/api/trust-receipts/"):
+                try:
+                    from src.memoryos.trust_receipts import (
+                        is_valid_receipt_id,
+                        render_trust_receipt_markdown,
+                    )
+                except ImportError:
+                    from memoryos.trust_receipts import (
+                        is_valid_receipt_id,
+                        render_trust_receipt_markdown,
+                    )
+                rec_id = urllib.parse.unquote(route[len("/api/trust-receipts/"):].strip("/"))
+                if not is_valid_receipt_id(rec_id):
+                    self._send_json({"error": "Invalid receipt_id"}, status=400)
+                    return
+                doc = _get_trust_receipt_store().get_receipt(rec_id)
+                if doc is None:
+                    self._send_json({"error": "Trust receipt not found", "receipt_id": rec_id}, status=404)
+                    return
+                qs = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path or "/").query)
+                fmt = str((qs.get("format") or [""])[0]).strip().lower()
+                if fmt in ("markdown", "md"):
+                    self._send_json({
+                        "ok": True,
+                        "receipt_id": rec_id,
+                        "markdown": render_trust_receipt_markdown(doc),
+                        "receipt": doc,
+                    })
+                    return
+                if str((qs.get("download") or ["0"])[0]).strip().lower() in ("1", "true", "yes"):
+                    raw_bytes = json.dumps(doc, indent=2).encode("utf-8")
+                    safe_fname = f"{rec_id}.jtrust.json"
+                    self.send_response(HTTPStatus.OK)
+                    self.send_header("Content-Type", "application/json; charset=utf-8")
+                    self.send_header("Content-Disposition", f'attachment; filename="{safe_fname}"')
+                    self.send_header("Content-Length", str(len(raw_bytes)))
+                    self._send_security_headers()
+                    self.end_headers()
+                    self._write_bytes(raw_bytes)
+                    return
+                self._send_json(doc)
+                return
+
+            if route == "/api/wayback/bundles":
+                try:
+                    from src.memoryos.wayback_machine import list_recovered_bundles
+                except ImportError:
+                    from memoryos.wayback_machine import list_recovered_bundles
+                bundles = list_recovered_bundles(REPO_ROOT / "memory" / "wayback")
+                self._send_json({"ok": True, "bundles": bundles})
+                return
+
+            if route.startswith("/api/wayback/bundles/") and route.endswith("/export"):
+                try:
+                    from src.memoryos.wayback_machine import export_share_bundle
+                except ImportError:
+                    from memoryos.wayback_machine import export_share_bundle
+                sub = route[len("/api/wayback/bundles/"):-len("/export")].strip("/")
+                bundle_id = urllib.parse.unquote(sub)
+                if not re.fullmatch(r"[A-Za-z0-9_-]+", bundle_id):
+                    self._send_json({"ok": False, "error": "Invalid bundle_id"}, status=400)
+                    return
+                wayback_root = (REPO_ROOT / "memory" / "wayback").resolve()
+                bundle_dir = (wayback_root / bundle_id).resolve()
+                if not bundle_dir.is_relative_to(wayback_root) or not bundle_dir.is_dir():
+                    self._send_json({"ok": False, "error": "Bundle not found", "bundle_id": bundle_id}, status=404)
+                    return
+                try:
+                    export_res = export_share_bundle(bundle_dir)
+                except FileNotFoundError:
+                    self._send_json({"ok": False, "error": "Bundle manifest not found", "bundle_id": bundle_id}, status=404)
+                    return
+                zip_path = Path(export_res["zip_path"]).resolve()
+                if not zip_path.is_relative_to(wayback_root) or not zip_path.is_file():
+                    self._send_json({"ok": False, "error": "Export archive not found"}, status=500)
+                    return
+                raw_bytes = zip_path.read_bytes()
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "application/zip")
+                self.send_header("Content-Disposition", f'attachment; filename="{bundle_id}.zip"')
+                self.send_header("Content-Length", str(len(raw_bytes)))
+                self._send_security_headers()
+                self.end_headers()
+                self._write_bytes(raw_bytes)
+                return
+
             if route == "/api/control-plane/health":
                 t0 = time.perf_counter()
                 ledger_status = _get_control_plane_ledger().verify()
@@ -1913,6 +2772,7 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
                 online = [k for k, v in providers.items() if k != "auto" and isinstance(v, dict) and v.get("ready")]
                 breakers = _list_circuit_breakers()
                 recoverable = _get_recovery_manager().list_recoverable()
+                cap_summary = _get_capsule_engine().summary()
                 latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
                 self._send_json({
                     "status": "healthy" if ledger_status.get("valid") else "degraded",
@@ -1925,6 +2785,12 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
                         "resources": {"status": "healthy", "online_count": len(online), "online": online},
                         "plugins": {"status": "healthy", "loaded": sorted(loader.packs.keys()), "rejected": len(loader.rejected)},
                         "ledger": {"status": "healthy" if ledger_status.get("valid") else "tampered", **ledger_status},
+                        "capsules": {
+                            "status": "draining" if cap_summary["drain"]["draining"] else "healthy",
+                            "total": cap_summary["total_capsules"],
+                            "awaiting_gate": cap_summary["awaiting_gate_count"],
+                            "paused_drain": cap_summary["paused_drain_count"],
+                        },
                     },
                 })
                 return
@@ -1948,6 +2814,18 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
 
         if route == "/v1/chat/completions":
             self._handle_openai_v1_chat(body)
+            return
+
+        if route == "/v1/messages":
+            self._handle_anthropic_v1_messages(body)
+            return
+
+        if route == "/v1/messages/count_tokens":
+            self._handle_anthropic_v1_count_tokens(body)
+            return
+
+        if route == "/v1/embeddings":
+            self._handle_openai_v1_embeddings(body)
             return
 
         try:
@@ -1974,6 +2852,27 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
                     return
                 pack = pack_workspace_context(REPO_ROOT, selected_files=raw_files or None)
                 self._send_json(pack)
+                return
+
+            if route == "/api/workspace/index":
+                try:
+                    bridge = _get_local_context_bridge()
+                    self._send_json({"ok": True, **bridge.index_workspaces()})
+                except (FileNotFoundError, urllib.error.URLError, OSError) as exc:
+                    self._send_json({"ok": False, "error": f"Workspace index unavailable: {exc}"}, status=503)
+                return
+
+            if route == "/api/workspace/search":
+                query_txt = str(body.get("query") or body.get("prompt") or "").strip()
+                if not query_txt:
+                    self._send_json({"error": "Provide a non-empty query"}, status=400)
+                    return
+                top_k = max(1, min(10, _safe_nonneg_int(body.get("top_k"), 3) or 3))
+                try:
+                    bridge = _get_local_context_bridge()
+                    self._send_json({"ok": True, **bridge.query(query_txt, top_k=top_k)})
+                except (FileNotFoundError, urllib.error.URLError, OSError) as exc:
+                    self._send_json({"ok": False, "error": f"Workspace search unavailable: {exc}"}, status=503)
                 return
 
             if route == "/api/speculate":
@@ -2013,6 +2912,48 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
                     details=f"unloaded={report.get('unloaded_models', [])}",
                 )
                 self._send_json(report)
+                return
+
+            if route == "/api/fabric/wsl-pin":
+                hf_mod = _get_hardware_fabric()
+                raw_procs = body.get("processors", 4)
+                try:
+                    pin_res = hf_mod.pin_wsl2_sidecar_processors(processors=int(raw_procs))
+                except (TypeError, ValueError) as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, status=400)
+                    return
+                self._send_json(pin_res)
+                return
+
+            if route == "/api/fabric/resources/shed":
+                hf_mod = _get_hardware_fabric()
+                raw_targets = body.get("targets")
+                if isinstance(raw_targets, list):
+                    tlist = [str(t) for t in raw_targets if isinstance(t, (str, int))]
+                elif isinstance(body.get("target"), str) and body.get("target"):
+                    tlist = [str(body.get("target"))]
+                else:
+                    self._send_json({"ok": False, "error": "Provide 'target' or non-empty 'targets' list."}, status=400)
+                    return
+                try:
+                    shed_res = hf_mod.shed_os_resources(
+                        target_ids=tlist,
+                        ollama_host=_resolve_ollama_host() or "http://127.0.0.1:11434",
+                    )
+                except ValueError as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, status=400)
+                    return
+                _get_memory_vault().record_energy_event(
+                    event_type="os_resource_shed",
+                    vram_reclaimed_mb=shed_res.get("vram_freed_mb", 0),
+                    details=f"shed={shed_res.get('shed_targets', [])}; ram_freed_mb={shed_res.get('ram_freed_mb', 0)}",
+                )
+                self._send_json(shed_res)
+                return
+
+            if route == "/api/gateway/cache/clear":
+                removed = _get_gateway_cache().clear()
+                self._send_json({"ok": True, "cleared": removed})
                 return
 
             if route == "/api/memory/train":
@@ -2095,47 +3036,287 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
                     return
                 prefer_local = bool(body.get("prefer_local", False))
                 dry_run = bool(body.get("dry_run", False))
+                execute_model = bool(body.get("execute_model", False))
                 t0 = time.perf_counter()
-                plan = _plan_studio_objective(objective, prefer_local=prefer_local)
+                cap_begun: Optional[Dict[str, Any]] = None
+                if not dry_run:
+                    try:
+                        gpu_s, mod_s, vlt_s, fm_inst = _collect_capsule_snapshots(objective)
+                        cap_begun = _get_capsule_engine().begin_run(
+                            objective,
+                            frank_model=fm_inst,
+                            requested_target="auto:d3",
+                            prefer_local=prefer_local,
+                            require_gate=False,
+                            honor_drain=False,
+                            gpu_profile=gpu_s,
+                            models_info=mod_s,
+                            vault_facts=vlt_s,
+                        )
+                        plan = cap_begun["plan"]
+                    except Exception:
+                        cap_begun = None
+                        plan = _plan_studio_objective(objective, prefer_local=prefer_local)
+                else:
+                    plan = _plan_studio_objective(objective, prefer_local=prefer_local)
                 preflight_results: Dict[str, Any] = {}
+                trace_lines: List[str] = [
+                    f"1. Frank-v1 intent='{plan.intent}' ({round(plan.intent_confidence * 100, 1)}% conf)",
+                    f"2. Hardware guard={plan.hardware_guard} (free_vram={plan.local_vram_free_mb} MB)",
+                    f"3. Primary route={plan.primary_target} ({plan.primary_tier})",
+                ]
                 if "reclaim_vram_and_ram" in plan.preflight_actions and not dry_run:
                     try:
                         from src.memoryos.memory_keeper import reclaim_memory
                     except ImportError:
                         from memoryos.memory_keeper import reclaim_memory
-                    preflight_results["reclaim_vram_and_ram"] = reclaim_memory(ollama_host=_resolve_ollama_host())
+                    reclaim_res = reclaim_memory(ollama_host=_resolve_ollama_host())
+                    preflight_results["reclaim_vram_and_ram"] = reclaim_res
+                    trace_lines.append(f"4. Preflight VRAM reclaim freed {reclaim_res.get('vram_freed_mb', 0)} MB")
 
                 executed_target = plan.primary_target
-                status = "completed"
+                model_used = executed_target
+                status = "COMPLETE"
+                content = ""
+                exec_artifact: Optional[Dict[str, Any]] = None
                 if dry_run:
                     content = f"[DRY-RUN PLAN] {plan.rationale}"
                     status = "planned"
-                elif executed_target == "studio:frank":
-                    content = _run_frank_turn(objective)
-                else:
-                    # Execute via Frank local synthesizer when caller requests fast local ops or cloud unreachable
+                    model_used = f"dry-run:{plan.primary_target}"
+                    trace_lines.append("4. Dry-run mode active (no external execution)")
+                elif execute_model and executed_target != "studio:frank":
                     try:
-                        content = _run_frank_turn(
-                            f"Operational Dispatch ({plan.intent} -> {executed_target}): {objective}"
+                        gw_out = self._execute_gateway_completion(executed_target, objective, [], use_cache=False)
+                        content = str(gw_out.get("content") or "")
+                        model_used = f"{gw_out.get('provider_key', 'gateway')}:{gw_out.get('model_name', executed_target)}"
+                        if gw_out.get("degraded"):
+                            executed_target = model_used
+                        exec_artifact = {
+                            "type": "execution",
+                            "label": model_used,
+                            "detail": f"degraded={bool(gw_out.get('degraded'))}; latency={gw_out.get('latency_ms', 0)} ms",
+                        }
+                        trace_lines.append(
+                            f"4. Live gateway execution -> {model_used} "
+                            f"(degraded={bool(gw_out.get('degraded'))}, latency={gw_out.get('latency_ms', 0)} ms)"
                         )
-                    except Exception:
+                    except Exception as gw_exc:
+                        status = "FAILED"
+                        content = f"[Error: {gw_exc}]"
+                        trace_lines.append(f"4. Gateway execution failed: {gw_exc}")
+                else:
+                    planned_target = executed_target
+                    try:
+                        prompt_in = (
+                            objective
+                            if planned_target == "studio:frank"
+                            else f"Operational Dispatch ({plan.intent} -> {planned_target}): {objective}"
+                        )
+                        frank_res = _run_frank_turn(prompt_in)
+                        if isinstance(frank_res, dict):
+                            content = str(frank_res.get("content") or "")
+                            pred = frank_res.get("prediction") or {}
+                            if pred:
+                                trace_lines.append(
+                                    f"4. Frank local execution ({pred.get('intent', plan.intent)} "
+                                    f"{round(float(pred.get('confidence', plan.intent_confidence)) * 100, 1)}% in "
+                                    f"{pred.get('latency_us', 0)} us)"
+                                )
+                        else:
+                            content = str(frank_res or "")
                         executed_target = "studio:frank"
-                        content = _run_frank_turn(objective)
+                        if planned_target == "studio:frank":
+                            model_used = "Frank-v1"
+                        else:
+                            model_used = f"Frank-v1 (planned: {planned_target})"
+                            trace_lines.append(
+                                f"5. Executed locally on Frank-v1 (planned route: {planned_target}; pass execute_model=true for external gateway)"
+                            )
+                    except Exception as exc:
+                        executed_target = "studio:frank"
+                        frank_res = _run_frank_turn(objective)
+                        content = str(frank_res.get("content") if isinstance(frank_res, dict) else frank_res)
+                        model_used = "Frank-v1"
+                        trace_lines.append(f"4. Fallback to Frank-v1 after error: {exc}")
+
                 latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+                if not dry_run and not (execute_model and plan.primary_target != "studio:frank"):
+                    _record_studio_inference(
+                        model_used,
+                        True,
+                        len(objective),
+                        latency_ms,
+                        success=True,
+                        tokens_out=max(1, len(content) // 4) if content else 0,
+                    )
+                reasoning_trace = "\n".join(trace_lines)
+                merkle_root = ""
+                if cap_begun is not None:
+                    try:
+                        sealed_doc = _get_capsule_engine().seal_output(
+                            plan.op_id,
+                            executed_target=executed_target,
+                            model_used=model_used,
+                            status=status,
+                            content=content,
+                            reasoning_trace=reasoning_trace,
+                            latency_ms=latency_ms,
+                        )
+                        merkle_root = str(sealed_doc.get("merkle_root") or "")
+                    except Exception:
+                        merkle_root = ""
+                artifacts: List[Dict[str, Any]] = [
+                    {
+                        "type": "plan",
+                        "label": f"Plan {plan.op_id}",
+                        "detail": f"{plan.intent} -> {plan.primary_target}",
+                    }
+                ]
+                if merkle_root:
+                    artifacts.append({
+                        "type": "capsule",
+                        "label": f"Merkle {merkle_root[:12]}",
+                        "detail": f"Sealed Carbon Capsule {plan.op_id}",
+                    })
+                if exec_artifact:
+                    artifacts.append(exec_artifact)
+                if preflight_results:
+                    artifacts.append({
+                        "type": "preflight",
+                        "label": "Preflight Actions",
+                        "detail": json.dumps(preflight_results)[:220],
+                    })
                 _get_ops_ledger().record_run(
                     plan,
                     executed_target=executed_target,
                     status=status,
                     latency_ms=latency_ms,
+                    output_preview=content[:4000],
+                    reasoning_trace=reasoning_trace,
+                    artifacts=artifacts,
+                    model_used=model_used,
                 )
                 self._send_json({
+                    "op_id": plan.op_id,
                     "plan": plan.to_dict(),
                     "executed_target": executed_target,
+                    "model_used": model_used,
                     "preflight_results": preflight_results,
                     "content": content,
+                    "reasoning_trace": reasoning_trace,
+                    "artifacts": artifacts,
                     "status": status,
                     "latency_ms": latency_ms,
+                    "merkle_root": merkle_root,
+                    "capsule_sealed": bool(merkle_root),
                 })
+                return
+
+            if route == "/api/capsules/dispatch":
+                self._handle_capsule_dispatch(body)
+                return
+
+            if route == "/api/capsules/gate/decide":
+                self._handle_capsule_gate_decide(body)
+                return
+
+            if route == "/api/capsules/drain":
+                self._handle_capsule_drain(body)
+                return
+
+            if route == "/api/capsules/resume":
+                self._handle_capsule_resume(body)
+                return
+
+            if route == "/api/capsules/verify":
+                self._handle_capsule_verify(body)
+                return
+
+            if route == "/api/trust-receipts/verify":
+                self._handle_trust_receipt_verify(body)
+                return
+
+            if route == "/api/trust-receipts/from-capsule":
+                self._handle_trust_receipt_from_capsule(body)
+                return
+
+            if route == "/api/issues/fix":
+                self._handle_issue_fix(body)
+                return
+
+            if route == "/api/wayback/scan":
+                try:
+                    from src.memoryos.wayback_machine import scan_cdx
+                except ImportError:
+                    from memoryos.wayback_machine import scan_cdx
+                url_or_domain = str(body.get("url_or_domain") or "").strip()
+                if not url_or_domain:
+                    self._send_json({"ok": False, "error": "url_or_domain is required"}, status=400)
+                    return
+                match_type = str(body.get("match_type") or "prefix").strip() or "prefix"
+                from_year = str(body.get("from_year") or "").strip()
+                to_year = str(body.get("to_year") or "").strip()
+                media_filter = str(body.get("media_filter") or "all").strip() or "all"
+                try:
+                    limit = int(body.get("limit") or 100)
+                except (TypeError, ValueError):
+                    limit = 100
+                limit = max(1, min(limit, 500))
+                res = scan_cdx(
+                    url_or_domain,
+                    match_type=match_type,
+                    from_year=from_year,
+                    to_year=to_year,
+                    media_filter=media_filter,
+                    limit=limit,
+                )
+                self._send_json(res)
+                return
+
+            if route == "/api/wayback/recover":
+                try:
+                    from src.memoryos.wayback_machine import recover_snapshots
+                except ImportError:
+                    from memoryos.wayback_machine import recover_snapshots
+                snapshots = body.get("snapshots")
+                if not isinstance(snapshots, list) or not snapshots:
+                    self._send_json({"ok": False, "error": "Provide a non-empty snapshots list"}, status=400)
+                    return
+                domain_label = str(body.get("domain_label") or "").strip()
+                download_media = bool(body.get("download_media", True))
+                res = recover_snapshots(
+                    snapshots,
+                    domain_label=domain_label,
+                    download_media=download_media,
+                )
+                self._send_json(res)
+                return
+
+            if route == "/api/wayback/summarize":
+                try:
+                    from src.memoryos.wayback_machine import (
+                        extract_preserved_info,
+                        summarize_with_mistral,
+                    )
+                except ImportError:
+                    from memoryos.wayback_machine import (
+                        extract_preserved_info,
+                        summarize_with_mistral,
+                    )
+                domain = str(body.get("domain") or "").strip()
+                prefer_nim = bool(body.get("prefer_nim", True))
+                preserved_info = body.get("preserved_info")
+                html_text = body.get("html_text")
+                if isinstance(preserved_info, dict):
+                    info_payload = preserved_info
+                elif isinstance(html_text, str) and html_text.strip():
+                    info_payload = extract_preserved_info(html_text, base_url=domain)
+                else:
+                    self._send_json({"ok": False, "error": "Provide html_text or preserved_info"}, status=400)
+                    return
+                res = summarize_with_mistral(info_payload, domain=domain, prefer_nim=prefer_nim)
+                res["preserved_info"] = info_payload
+                self._send_json(res)
                 return
 
             if route == "/api/ops/recovery/dismiss":
@@ -2205,6 +3386,22 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
                         res["audio_url"] = f"/api/voice/audio/{res['filename']}"
                     self._send_json(res)
                 except Exception as exc:
+                    try:
+                        try:
+                            from src.memoryos.integrations.riva_voice import RivaVoiceClient
+                        except ImportError:
+                            from memoryos.integrations.riva_voice import RivaVoiceClient
+                        riva = RivaVoiceClient(enable_nim_http=True)
+                        if riva.riva_available or riva.nim_available:
+                            out_dir = REPO_ROOT / "outputs" / "voice"
+                            out_dir.mkdir(parents=True, exist_ok=True)
+                            fname = f"nim_tts_{int(time.time() * 1000)}.wav"
+                            wav = riva.text_to_speech(text, save_path=str(out_dir / fname))
+                            if wav:
+                                self._send_json({"ok": True, "filename": fname, "audio_url": f"/api/voice/audio/{fname}", "backend": "nvidia_nim"})
+                                return
+                    except Exception:
+                        pass
                     self._send_json({"fallback": True, "error": f"Voice Studio offline ({exc})"})
                 return
 
@@ -2591,6 +3788,30 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
                 effective_prompt = (
                     f"{effective_prompt}\n\n---\n### Attached Project Workspace Context:\n{pack['bundle_text']}"
                 )
+        elif effective_prompt.strip():
+            try:
+                bridge = _get_local_context_bridge()
+                rag = bridge.query(prompt, top_k=3)
+                strong_hits = [h for h in rag.get("results", []) if float(h.get("score", 0.0)) >= 0.55]
+                if strong_hits:
+                    trace = rag.get("glass_box_trace", {})
+                    ctx_blocks = []
+                    for h in strong_hits:
+                        rel_src = Path(h["source"]).name
+                        fence = _make_markdown_fence(h["content"])
+                        ctx_blocks.append(
+                            f"#### {rel_src} (chunk {h['chunk_index']}, score={h['score']})\n{fence}\n{h['content']}\n{fence}"
+                        )
+                    trace_line = (
+                        f"> Glass Box Trace: sources={len(strong_hits)} | "
+                        f"retrieval_ms={trace.get('retrieval_time_ms', 0)}ms | vram_mb=0.0"
+                    )
+                    effective_prompt = (
+                        f"{effective_prompt}\n\n---\n### Local Workspace Knowledge (CPU Bridge):\n"
+                        f"{trace_line}\n\n" + "\n\n".join(ctx_blocks)
+                    )
+            except Exception:
+                pass
         return effective_prompt
 
     def _handle_chat_stream(self, body: Dict[str, Any]) -> None:
@@ -2616,6 +3837,7 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
         captured_chunks: List[str] = []
         captured_reasoning: List[str] = []
         active_provider_label = ""
+        stream_op_id: Optional[str] = None
 
         def _send(event_type: str, data: Dict[str, Any]) -> bool:
             nonlocal client_alive, active_provider_label
@@ -2625,10 +3847,12 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
                 captured_reasoning.append(str(data["delta"]))
             elif event_type == "start" and isinstance(data, dict) and data.get("provider"):
                 active_provider_label = str(data["provider"])
+            seq = _record_sse_event(stream_op_id, event_type, data)
             if not client_alive:
                 return False
             try:
-                line = f"event: {event_type}\ndata: {json.dumps(data)}\n\n".encode("utf-8")
+                id_prefix = f"id: {seq}\n" if seq else ""
+                line = f"{id_prefix}event: {event_type}\ndata: {json.dumps(data)}\n\n".encode("utf-8")
                 self.wfile.write(line)
                 self.wfile.flush()
                 return True
@@ -2654,26 +3878,101 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
             import uuid as _uuid
 
             objective_text = (prompt or effective_prompt).strip()
+            req_gate = bool(body.get("require_gate", False))
+            honor_drain = bool(body.get("honor_drain", False))
+            cap_begun: Optional[Dict[str, Any]] = None
+            try:
+                gpu_s, mod_s, vlt_s, fm_inst = _collect_capsule_snapshots(objective_text or "attached-context")
+                cap_begun = _get_capsule_engine().begin_run(
+                    objective_text or "(attached context)",
+                    frank_model=fm_inst,
+                    requested_target=target,
+                    prefer_local=False,
+                    require_gate=req_gate,
+                    honor_drain=honor_drain,
+                    gpu_profile=gpu_s,
+                    models_info=mod_s,
+                    vault_facts=vlt_s,
+                    session_id=session_id or "",
+                )
+                plan = cap_begun["plan"]
+            except Exception:
+                cap_begun = None
+                if target == "auto:d3":
+                    plan = _plan_studio_objective(objective_text)
+                else:
+                    plan = OperationPlan(
+                        op_id=f"op-{_uuid.uuid4().hex[:10]}",
+                        objective=objective_text[:500],
+                        intent="manual_override",
+                        intent_confidence=1.0,
+                        primary_target=target,
+                        primary_tier="manual_override",
+                        rationale=f"Direct operator resource target: {target}",
+                    )
+
             if target == "auto:d3":
-                plan = _plan_studio_objective(objective_text)
                 candidates = [plan.primary_target] + [c for c in plan.fallback_chain if c != plan.primary_target]
                 if "studio:frank" not in candidates:
                     candidates.append("studio:frank")
             else:
-                plan = OperationPlan(
-                    op_id=f"op-{_uuid.uuid4().hex[:10]}",
-                    objective=objective_text[:500],
-                    intent="manual_override",
-                    intent_confidence=1.0,
-                    primary_target=target,
-                    primary_tier="manual_override",
-                    rationale=f"Direct operator resource target: {target}",
-                )
                 candidates = [target]
 
             rec_mgr = _get_recovery_manager()
             cp_ledger = _get_control_plane_ledger()
             ops_ledger = _get_ops_ledger()
+            stream_op_id = plan.op_id
+
+            if cap_begun is not None and cap_begun.get("paused"):
+                pause_ms = round((time.perf_counter() - t0) * 1000, 2)
+                p_status = str(cap_begun["status"])
+                gate_id = str(cap_begun.get("gate_id") or "")
+                m_root = str(cap_begun.get("merkle_root") or "")
+                _stash_gated_chat_context(
+                    plan.op_id,
+                    {
+                        "effective_prompt": effective_prompt,
+                        "user_text": prompt or "(attached context)",
+                        "history": history,
+                        "uploaded_files": uploaded_files,
+                        "workspace_files": workspace_files,
+                        "has_image": bool(image_base64),
+                        "session_id": session_id or "",
+                    },
+                )
+                _send("ops_plan", plan.to_dict())
+                _send("ledger_gate", {
+                    "op_id": plan.op_id,
+                    "gate_id": gate_id,
+                    "status": p_status,
+                    "pause_reason": cap_begun.get("pause_reason"),
+                    "merkle_root": m_root,
+                    "plan": plan.to_dict(),
+                })
+                ops_ledger.record_run(
+                    plan,
+                    executed_target=plan.primary_target,
+                    status=p_status,
+                    latency_ms=pause_ms,
+                    output_preview=f"[{p_status}] Execution halted at Ledger Gate {gate_id or 'DRAIN'}. Approve in Carbon Vault or thread to execute.",
+                    reasoning_trace=plan.rationale,
+                    artifacts=[{"type": "capsule", "label": f"Gate {gate_id or p_status}", "detail": f"Merkle {m_root[:12]}"}],
+                    model_used=plan.primary_target,
+                    session_id=session_id or "",
+                )
+                if client_alive:
+                    _send("done", {
+                        "paused": True,
+                        "status": p_status,
+                        "gate_id": gate_id,
+                        "merkle_root": m_root,
+                        "latency_ms": pause_ms,
+                        "model_used": plan.primary_target,
+                        "session_id": session_id,
+                        "op_id": plan.op_id,
+                    })
+                return
+
             rec_mgr.save_state(
                 plan.op_id,
                 OperationState.RUNNING,
@@ -2761,32 +4060,99 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
             if last_exc is not None:
                 raise last_exc
 
+            latency = round((time.perf_counter() - t0) * 1000, 2)
+            full_reply = "".join(captured_chunks)
+            full_reason = "".join(captured_reasoning)
+            out_tokens_est = max(1, len(full_reply) // 4) if full_reply else 0
+            _record_studio_inference(
+                active_model,
+                is_local_exec,
+                len(effective_prompt),
+                latency,
+                success=True,
+                tokens_out=out_tokens_est,
+            )
+            meta_lbl = f"{active_model} [{active_provider_label}] · {latency} ms"
+            persisted_sid = _append_studio_turn(
+                session_id=session_id,
+                target=executed_cand,
+                user_text=prompt or "(attached context)",
+                assistant_text=full_reply,
+                reasoning=full_reason,
+                meta_label=meta_lbl,
+                uploaded_files=uploaded_files,
+                workspace_files=workspace_files,
+                has_image=bool(image_base64),
+            )
+            stream_artifacts: List[Dict[str, Any]] = []
+            if persisted_sid:
+                stream_artifacts.append({"type": "session", "label": f"Session {persisted_sid}", "session_id": persisted_sid})
+            for uf in (uploaded_files or [])[:8]:
+                if isinstance(uf, dict) and uf.get("name"):
+                    stream_artifacts.append({"type": "upload", "label": str(uf["name"])[:80]})
+            for wf in (workspace_files or [])[:8]:
+                if wf:
+                    stream_artifacts.append({"type": "workspace", "label": str(wf)[:120], "path": str(wf)[:160]})
+            if image_base64:
+                stream_artifacts.append({"type": "image", "label": "Attached Image"})
+            merkle_root = ""
+            if cap_begun is not None:
+                try:
+                    sealed_out = _get_capsule_engine().seal_output(
+                        plan.op_id,
+                        executed_target=executed_cand,
+                        model_used=active_model,
+                        status="COMPLETE",
+                        content=full_reply,
+                        reasoning_trace=full_reason[:4000] or plan.rationale,
+                        latency_ms=latency,
+                        session_id=persisted_sid,
+                    )
+                    merkle_root = str(sealed_out.get("merkle_root") or "")
+                    if merkle_root:
+                        stream_artifacts.append({"type": "capsule", "label": f"Merkle {merkle_root[:12]}", "detail": f"Sealed Carbon Capsule {plan.op_id}"})
+                except Exception:
+                    merkle_root = ""
+            rec_mgr.save_state(
+                plan.op_id,
+                OperationState.COMPLETE,
+                objective=plan.objective[:240],
+                operation_name=f"dispatch:{executed_cand}",
+            )
+            ops_ledger.record_run(
+                plan,
+                executed_target=executed_cand,
+                status="COMPLETE",
+                latency_ms=latency,
+                output_preview=full_reply[:4000],
+                reasoning_trace=full_reason[:4000] or plan.rationale,
+                artifacts=stream_artifacts,
+                model_used=active_model,
+                session_id=persisted_sid,
+            )
+            cp_ledger.append({"event": "operation_complete", "op_id": plan.op_id, "target": executed_cand, "latency_ms": latency})
             if client_alive:
-                latency = round((time.perf_counter() - t0) * 1000, 2)
-                _record_studio_inference(active_model, is_local_exec, len(effective_prompt), latency, success=True)
-                full_reply = "".join(captured_chunks)
-                full_reason = "".join(captured_reasoning)
-                meta_lbl = f"{active_model} [{active_provider_label}] · {latency} ms"
-                persisted_sid = _append_studio_turn(
-                    session_id=session_id,
-                    target=executed_cand,
-                    user_text=prompt or "(attached context)",
-                    assistant_text=full_reply,
-                    reasoning=full_reason,
-                    meta_label=meta_lbl,
-                )
-                rec_mgr.save_state(
-                    plan.op_id,
-                    OperationState.COMPLETE,
-                    objective=plan.objective[:240],
-                    operation_name=f"dispatch:{executed_cand}",
-                )
-                ops_ledger.record_run(plan, executed_target=executed_cand, status="COMPLETE", latency_ms=latency)
-                cp_ledger.append({"event": "operation_complete", "op_id": plan.op_id, "target": executed_cand, "latency_ms": latency})
-                _send("done", {"latency_ms": latency, "model_used": active_model, "session_id": persisted_sid, "op_id": plan.op_id})
+                _send("done", {
+                    "latency_ms": latency,
+                    "model_used": active_model,
+                    "session_id": persisted_sid,
+                    "op_id": plan.op_id,
+                    "merkle_root": merkle_root,
+                    "capsule_sealed": bool(merkle_root),
+                })
         except Exception as exc:
             fail_ms = round((time.perf_counter() - t0) * 1000, 2)
             _record_studio_inference(target, False, len(prompt), fail_ms, success=False)
+            persisted_err_sid = _append_studio_turn(
+                session_id=session_id,
+                target=target,
+                user_text=prompt or "(attached context)",
+                assistant_text=f"[Error: {exc}]",
+                meta_label=f"ERROR · {fail_ms} ms",
+                uploaded_files=uploaded_files,
+                workspace_files=workspace_files,
+                has_image=bool(raw_image),
+            )
             try:
                 from src.memoryos.control_plane import OperationState
                 _get_recovery_manager().save_state(
@@ -2796,11 +4162,36 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
                     operation_name=f"dispatch:{target}",
                 )
                 if "plan" in locals():
-                    _get_ops_ledger().record_run(plan, executed_target=target, status="FAILED", latency_ms=fail_ms)
+                    if locals().get("cap_begun") is not None:
+                        try:
+                            _get_capsule_engine().seal_output(
+                                plan.op_id,
+                                executed_target=target,
+                                model_used=active_model or target,
+                                status="FAILED",
+                                content=f"[Error: {exc}]",
+                                reasoning_trace="".join(captured_reasoning)[:4000] or str(exc)[:600],
+                                latency_ms=fail_ms,
+                                session_id=persisted_err_sid or "",
+                                error=str(exc),
+                            )
+                        except Exception:
+                            pass
+                    _get_ops_ledger().record_run(
+                        plan,
+                        executed_target=target,
+                        status="FAILED",
+                        latency_ms=fail_ms,
+                        output_preview=f"[Error: {exc}]"[:4000],
+                        reasoning_trace="".join(captured_reasoning)[:4000] or str(exc)[:600],
+                        artifacts=[{"type": "session", "label": f"Session {persisted_err_sid}", "session_id": persisted_err_sid}] if persisted_err_sid else [],
+                        model_used=active_model or target,
+                        session_id=persisted_err_sid or "",
+                    )
                     _get_control_plane_ledger().append({"event": "operation_failed", "op_id": plan.op_id, "error": str(exc)[:240]})
             except Exception:
                 pass
-            _send("error", {"error": str(exc)})
+            _send("error", {"error": str(exc), "session_id": persisted_err_sid})
 
     def _handle_chat_sync(self, body: Dict[str, Any]) -> None:
         prompt = str(body.get("prompt") or "")
@@ -2811,6 +4202,8 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
         raw_image = body.get("image_base64")
         workspace_files = body.get("workspace_files") if isinstance(body.get("workspace_files"), list) else []
         uploaded_files = body.get("uploaded_files") if isinstance(body.get("uploaded_files"), list) else []
+        req_gate = bool(body.get("require_gate", False))
+        honor_drain = bool(body.get("honor_drain", False))
         t0 = time.perf_counter()
 
         try:
@@ -2822,6 +4215,57 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
         effective_prompt = self._build_effective_prompt(prompt, uploaded_files, workspace_files)
         if not effective_prompt.strip() and not image_base64:
             self._send_json({"error": "Prompt cannot be empty"}, status=400)
+            return
+
+        sync_op_id = f"op-{uuid.uuid4().hex[:10]}"
+        sync_begun: Optional[Dict[str, Any]] = None
+        try:
+            gpu_s, mod_s, vlt_s, fm_inst = _collect_capsule_snapshots(prompt or effective_prompt)
+            sync_begun = _get_capsule_engine().begin_run(
+                (prompt or effective_prompt).strip() or "(attached context)",
+                frank_model=fm_inst,
+                requested_target=target,
+                prefer_local=False,
+                require_gate=req_gate,
+                honor_drain=honor_drain,
+                gpu_profile=gpu_s,
+                models_info=mod_s,
+                vault_facts=vlt_s,
+                op_id=sync_op_id,
+                session_id=session_id or "",
+            )
+            sync_op_id = str(sync_begun["op_id"])
+        except Exception:
+            sync_begun = None
+
+        if sync_begun is not None and sync_begun.get("paused"):
+            pause_ms = round((time.perf_counter() - t0) * 1000, 2)
+            p_status = str(sync_begun["status"])
+            gate_id = str(sync_begun.get("gate_id") or "")
+            m_root = str(sync_begun.get("merkle_root") or "")
+            _stash_gated_chat_context(
+                sync_op_id,
+                {
+                    "effective_prompt": effective_prompt,
+                    "user_text": prompt or "(attached context)",
+                    "history": history,
+                    "uploaded_files": uploaded_files,
+                    "workspace_files": workspace_files,
+                    "has_image": bool(image_base64),
+                    "session_id": session_id or "",
+                },
+            )
+            self._send_json({
+                "op_id": sync_op_id,
+                "paused": True,
+                "status": p_status,
+                "gate_id": gate_id,
+                "pause_reason": sync_begun.get("pause_reason"),
+                "merkle_root": m_root,
+                "capsule_sealed": False,
+                "latency_ms": pause_ms,
+                "session_id": session_id,
+            })
             return
 
         model_name, provider_key, is_ollama = self._resolve_target(target, effective_prompt, bool(image_base64))
@@ -2853,7 +4297,15 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
             err = str(exc)
 
         latency = round((time.perf_counter() - t0) * 1000, 2)
-        _record_studio_inference(model_name, is_local_exec, len(effective_prompt), latency, success=not bool(err))
+        sync_out_toks = max(1, len(content) // 4) if (not err and content) else 0
+        _record_studio_inference(
+            model_name,
+            is_local_exec,
+            len(effective_prompt),
+            latency,
+            success=not bool(err),
+            tokens_out=sync_out_toks,
+        )
         persisted_sid = session_id
         if not err and content:
             meta_lbl = f"{model_name} [{provider_key}] · {latency} ms"
@@ -2863,24 +4315,932 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
                 user_text=prompt or "(attached context)",
                 assistant_text=content,
                 meta_label=meta_lbl,
+                uploaded_files=uploaded_files,
+                workspace_files=workspace_files,
+                has_image=bool(image_base64),
             )
+        safe_err = re.sub(r"(Bearer\s+)[A-Za-z0-9._\-]{8,}", r"\1[REDACTED]", err or "")
+        sync_merkle = ""
+        if sync_begun is not None:
+            try:
+                sealed_sync = _get_capsule_engine().seal_output(
+                    sync_op_id,
+                    executed_target=f"{provider_key}:{model_name}",
+                    model_used=model_name,
+                    status="FAILED" if safe_err else "COMPLETE",
+                    content=content or f"[{safe_err}]",
+                    reasoning_trace=f"Synchronous /api/chat routed to {provider_key}:{model_name}.",
+                    latency_ms=latency,
+                    session_id=persisted_sid or "",
+                    error=safe_err,
+                )
+                sync_merkle = str(sealed_sync.get("merkle_root") or "")
+            except Exception:
+                sync_merkle = ""
+        try:
+            from src.memoryos.ops_console import OperationPlan
+            sync_plan = OperationPlan(
+                op_id=sync_op_id,
+                objective=(prompt or effective_prompt)[:500],
+                intent="sync_api_chat",
+                intent_confidence=1.0,
+                primary_target=target,
+                primary_tier=provider_key,
+                rationale=f"Synchronous /api/chat routed to {provider_key}:{model_name}.",
+            )
+            sync_artifacts = []
+            if persisted_sid:
+                sync_artifacts.append({"type": "session", "label": f"Session {persisted_sid}", "session_id": persisted_sid})
+            if sync_merkle:
+                sync_artifacts.append({"type": "capsule", "label": f"Merkle {sync_merkle[:12]}", "detail": f"Sealed Carbon Capsule {sync_op_id}"})
+            _get_ops_ledger().record_run(
+                sync_plan,
+                executed_target=f"{provider_key}:{model_name}",
+                status="FAILED" if safe_err else "COMPLETE",
+                latency_ms=latency,
+                output_preview=(content or f"[{safe_err}]")[:4000],
+                reasoning_trace=sync_plan.rationale,
+                artifacts=sync_artifacts,
+                model_used=model_name,
+                session_id=persisted_sid or "",
+            )
+        except Exception:
+            pass
         self._send_json({
+            "op_id": sync_op_id,
             "model_used": f"{provider_key}: {model_name}",
-            "content": content or f"[{err}]",
-            "error": err or None,
+            "content": content or f"[{safe_err}]",
+            "error": safe_err or None,
             "latency_ms": latency,
             "is_local": is_local_exec,
             "session_id": persisted_sid,
+            "merkle_root": sync_merkle,
+            "capsule_sealed": bool(sync_merkle),
         })
 
-    def _handle_openai_v1_chat(self, body: Dict[str, Any]) -> None:
-        """OpenAI-compatible /v1/chat/completions failover gateway for CLI/IDE coding tools."""
-        raw_msgs = body.get("messages")
-        if not isinstance(raw_msgs, list) or not raw_msgs:
-            self._send_json({"error": {"message": "'messages' must be a non-empty list", "type": "invalid_request_error"}}, status=400)
+    def _execute_capsule_plan_body(
+        self,
+        objective: str,
+        plan: Any,
+        *,
+        execute_model: bool = False,
+        session_id: str = "",
+        persist_session_turn: bool = False,
+        chat_context: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """Execute a sealed OperationPlan (live gateway or local Frank-v1) and return metrics."""
+        t0 = time.perf_counter()
+        prompt_for_model = str((chat_context or {}).get("effective_prompt") or objective)
+        history_for_model = list((chat_context or {}).get("history") or [])
+        user_text_for_turn = str((chat_context or {}).get("user_text") or objective)
+        up_files = list((chat_context or {}).get("uploaded_files") or [])
+        ws_files = list((chat_context or {}).get("workspace_files") or [])
+        has_img = bool((chat_context or {}).get("has_image", False))
+
+        trace_lines: List[str] = [
+            f"1. Sealed plan op_id={plan.op_id} intent='{plan.intent}' ({round(plan.intent_confidence * 100, 1)}% conf)",
+            f"2. Hardware guard={plan.hardware_guard} (free_vram={plan.local_vram_free_mb} MB)",
+            f"3. Primary route={plan.primary_target} ({plan.primary_tier})",
+        ]
+        if "reclaim_vram_and_ram" in plan.preflight_actions:
+            try:
+                from src.memoryos.memory_keeper import reclaim_memory
+            except ImportError:
+                from memoryos.memory_keeper import reclaim_memory
+            reclaim_res = reclaim_memory(ollama_host=_resolve_ollama_host() or "http://127.0.0.1:11434")
+            trace_lines.append(f"4. Preflight VRAM reclaim freed {reclaim_res.get('vram_freed_mb', 0)} MB")
+
+        executed_target = plan.primary_target
+        model_used = executed_target
+        degraded = False
+        content = ""
+
+        if execute_model and executed_target != "studio:frank":
+            gw_out = self._execute_gateway_completion(
+                executed_target,
+                prompt_for_model,
+                history_for_model,
+                use_cache=False,
+            )
+            content = str(gw_out.get("content") or "")
+            degraded = bool(gw_out.get("degraded", False))
+            model_used = f"{gw_out.get('provider_key', 'gateway')}:{gw_out.get('model_name', executed_target)}"
+            if degraded:
+                executed_target = model_used
+            trace_lines.append(
+                f"4. Executed via gateway -> {model_used} (degraded={degraded}, latency={gw_out.get('latency_ms', 0)} ms)"
+            )
+        else:
+            prompt_in = (
+                prompt_for_model
+                if executed_target == "studio:frank"
+                else f"Carbon Capsule Dispatch ({plan.intent} -> {executed_target}): {prompt_for_model}"
+            )
+            frank_res = _run_frank_turn(prompt_in)
+            content = str(frank_res.get("content") if isinstance(frank_res, dict) else frank_res)
+            executed_target = "studio:frank"
+            model_used = "Frank-v1" if plan.primary_target == "studio:frank" else f"Frank-v1 (planned: {plan.primary_target})"
+            trace_lines.append("4. Executed locally on Frank-v1 (0 MB VRAM)")
+
+        latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        if not (execute_model and plan.primary_target != "studio:frank"):
+            _record_studio_inference(
+                model_used,
+                True,
+                len(prompt_for_model),
+                latency_ms,
+                success=True,
+                tokens_out=max(1, len(content) // 4) if content else 0,
+            )
+
+        reasoning_trace = "\n".join(trace_lines)
+        final_sid = session_id or str((chat_context or {}).get("session_id") or "")
+        if persist_session_turn and content:
+            final_sid = _append_studio_turn(
+                session_id=final_sid or None,
+                target=plan.primary_target,
+                user_text=user_text_for_turn,
+                assistant_text=content,
+                reasoning=reasoning_trace,
+                meta_label=f"{model_used} [LEDGER SEALED] · {latency_ms} ms",
+                uploaded_files=up_files,
+                workspace_files=ws_files,
+                has_image=has_img,
+            )
+        return {
+            "status": "COMPLETE",
+            "executed_target": executed_target,
+            "model_used": model_used,
+            "content": content,
+            "reasoning_trace": reasoning_trace,
+            "latency_ms": latency_ms,
+            "degraded": degraded,
+            "session_id": final_sid,
+        }
+
+    def _handle_capsule_dispatch(self, body: Dict[str, Any]) -> None:
+        raw_obj = body.get("objective") if "objective" in body else body.get("prompt")
+        if not isinstance(raw_obj, str) or not raw_obj.strip():
+            self._send_json({"ok": False, "error": "Provide a non-empty string 'objective'"}, status=400)
+            return
+        if "target" in body and body.get("target") is not None and not isinstance(body.get("target"), str):
+            self._send_json({"ok": False, "error": "'target' must be a string"}, status=400)
+            return
+        if "session_id" in body and body.get("session_id") is not None and not isinstance(body.get("session_id"), str):
+            self._send_json({"ok": False, "error": "'session_id' must be a string"}, status=400)
             return
 
-        sys_parts: List[str] = []
+        objective = raw_obj.strip()
+        target = str(body.get("target") or "auto:d3").strip() or "auto:d3"
+
+        for b_key in ("prefer_local", "require_gate", "execute_model"):
+            if b_key in body and not isinstance(body.get(b_key), bool):
+                self._send_json({"ok": False, "error": f"'{b_key}' must be a boolean"}, status=400)
+                return
+
+        prefer_local = bool(body.get("prefer_local", False))
+        require_gate = bool(body.get("require_gate", False))
+        execute_model = bool(body.get("execute_model", False))
+        raw_sid = str(body.get("session_id") or "").strip()
+        session_id = raw_sid if _SESSION_ID_RE.match(raw_sid) else ""
+
+        gpu_s, mod_s, vlt_s, fm_inst = _collect_capsule_snapshots(objective)
+        eng = _get_capsule_engine()
+        try:
+            begun = eng.begin_run(
+                objective,
+                frank_model=fm_inst,
+                requested_target=target,
+                prefer_local=prefer_local,
+                require_gate=require_gate,
+                honor_drain=True,
+                gpu_profile=gpu_s,
+                models_info=mod_s,
+                vault_facts=vlt_s,
+                session_id=session_id,
+            )
+        except ValueError as exc:
+            self._send_json({"ok": False, "error": str(exc)}, status=400)
+            return
+
+        plan = begun["plan"]
+        if begun["paused"]:
+            p_status = str(begun["status"])
+            gate_id = str(begun.get("gate_id") or "")
+            m_root = str(begun["merkle_root"])
+            _get_ops_ledger().record_run(
+                plan,
+                executed_target=plan.primary_target,
+                status=p_status,
+                latency_ms=0.0,
+                output_preview=(
+                    f"[LEDGER GATE {gate_id}] Halted before model execution; awaiting operator approval in ledger."
+                    if p_status == "AWAITING_GATE"
+                    else "[NODE DRAIN] Checkpointed safely to SQLite WAL + ImmutableLedger; awaiting resume."
+                ),
+                reasoning_trace=plan.rationale,
+                artifacts=[{"type": "capsule", "label": f"Merkle {m_root[:12]}", "detail": p_status}],
+                model_used=plan.primary_target,
+                session_id=session_id,
+            )
+            self._send_json({
+                "ok": True,
+                "paused": True,
+                "pause_reason": begun["pause_reason"],
+                "op_id": begun["op_id"],
+                "status": p_status,
+                "gate_id": gate_id,
+                "merkle_root": m_root,
+                "checkpoint_count": begun["checkpoint_count"],
+                "plan": plan.to_dict(),
+                "frank_weights_sha256": begun["frank_weights_sha256"],
+            })
+            return
+
+        t_exec = time.perf_counter()
+        try:
+            exec_out = self._execute_capsule_plan_body(
+                objective,
+                plan,
+                execute_model=execute_model,
+                session_id=session_id,
+                persist_session_turn=False,
+            )
+        except Exception as exc:
+            fail_ms = round((time.perf_counter() - t_exec) * 1000.0, 2)
+            sealed_fail = eng.seal_output(
+                plan.op_id,
+                executed_target=plan.primary_target,
+                model_used=plan.primary_target,
+                status="FAILED",
+                content=f"[Error: {exc}]",
+                reasoning_trace=str(exc),
+                latency_ms=fail_ms,
+                session_id=session_id,
+                error=str(exc),
+            )
+            fail_root = str(sealed_fail["merkle_root"])
+            _get_ops_ledger().record_run(
+                plan,
+                executed_target=plan.primary_target,
+                status="FAILED",
+                latency_ms=fail_ms,
+                output_preview=f"[Error: {exc}]"[:4000],
+                reasoning_trace=str(exc)[:4000],
+                artifacts=[{"type": "capsule", "label": f"Merkle {fail_root[:12]}", "detail": f"Failed {plan.op_id}"}],
+                model_used=plan.primary_target,
+                session_id=session_id,
+            )
+            self._send_json(
+                {
+                    "ok": False,
+                    "paused": False,
+                    "op_id": plan.op_id,
+                    "status": "FAILED",
+                    "merkle_root": fail_root,
+                    "checkpoint_count": sealed_fail["checkpoint_count"],
+                    "error": str(exc),
+                },
+                status=502,
+            )
+            return
+
+        sealed = eng.seal_output(
+            plan.op_id,
+            executed_target=exec_out["executed_target"],
+            model_used=exec_out["model_used"],
+            status=exec_out["status"],
+            content=exec_out["content"],
+            reasoning_trace=exec_out["reasoning_trace"],
+            latency_ms=exec_out["latency_ms"],
+            session_id=exec_out["session_id"],
+            degraded=exec_out["degraded"],
+        )
+        m_root = str(sealed["merkle_root"])
+        _get_ops_ledger().record_run(
+            plan,
+            executed_target=exec_out["executed_target"],
+            status=exec_out["status"],
+            latency_ms=exec_out["latency_ms"],
+            output_preview=exec_out["content"][:4000],
+            reasoning_trace=exec_out["reasoning_trace"],
+            artifacts=[{"type": "capsule", "label": f"Merkle {m_root[:12]}", "detail": f"Sealed {plan.op_id}"}],
+            model_used=exec_out["model_used"],
+            session_id=exec_out["session_id"],
+        )
+        self._send_json({
+            "ok": True,
+            "paused": False,
+            "op_id": plan.op_id,
+            "status": sealed["status"],
+            "merkle_root": m_root,
+            "checkpoint_count": sealed["checkpoint_count"],
+            "plan": plan.to_dict(),
+            "executed_target": exec_out["executed_target"],
+            "model_used": exec_out["model_used"],
+            "content": exec_out["content"],
+            "reasoning_trace": exec_out["reasoning_trace"],
+            "latency_ms": exec_out["latency_ms"],
+        })
+
+    def _handle_capsule_gate_decide(self, body: Dict[str, Any]) -> None:
+        try:
+            from src.memoryos.carbon_capsule import (
+                CapsuleError,
+                CapsuleStateError,
+                LedgerGateError,
+                is_valid_op_id,
+            )
+        except ImportError:
+            from memoryos.carbon_capsule import (
+                CapsuleError,
+                CapsuleStateError,
+                LedgerGateError,
+                is_valid_op_id,
+            )
+
+        op_id = str(body.get("op_id") or "").strip() if isinstance(body.get("op_id"), str) else ""
+        if not is_valid_op_id(op_id):
+            self._send_json({"ok": False, "error": "Provide a valid 'op_id'"}, status=400)
+            return
+        decision = str(body.get("decision") or "").strip().upper() if isinstance(body.get("decision"), str) else ""
+        if decision not in ("APPROVED", "REJECTED"):
+            self._send_json({"ok": False, "error": "'decision' must be 'APPROVED' or 'REJECTED'"}, status=400)
+            return
+
+        for s_key in ("gate_id", "reason", "actor"):
+            if s_key in body and body.get(s_key) is not None and not isinstance(body.get(s_key), str):
+                self._send_json({"ok": False, "error": f"'{s_key}' must be a string"}, status=400)
+                return
+
+        for b_key in ("auto_resume", "execute_model", "persist_session_turn"):
+            if b_key in body and not isinstance(body.get(b_key), bool):
+                self._send_json({"ok": False, "error": f"'{b_key}' must be a boolean"}, status=400)
+                return
+
+        gate_id = str(body.get("gate_id") or "").strip() or None
+        reason = str(body.get("reason") or "")
+        actor = str(body.get("actor") or "operator")
+        auto_resume = bool(body.get("auto_resume", True))
+        execute_model = bool(body.get("execute_model", False))
+        persist_turn = bool(body.get("persist_session_turn", False))
+
+        eng = _get_capsule_engine()
+        try:
+            decided = eng.decide_gate(op_id, decision, gate_id=gate_id, reason=reason, actor=actor)
+        except KeyError as exc:
+            self._send_json({"ok": False, "error": str(exc)}, status=404)
+            return
+        except LedgerGateError as exc:
+            self._send_json({"ok": False, "error": str(exc)}, status=409)
+            return
+        except ValueError as exc:
+            self._send_json({"ok": False, "error": str(exc)}, status=400)
+            return
+
+        if decision == "REJECTED":
+            _pop_gated_chat_context(op_id)
+            run_doc = eng.get_run(op_id)
+            if run_doc and len(run_doc.get("checkpoints") or []) >= 2:
+                try:
+                    from src.memoryos.ops_console import OperationPlan
+                    p_dict = run_doc["checkpoints"][1]["payload"]
+                    p_obj = OperationPlan(
+                        op_id=op_id,
+                        objective=str(p_dict.get("objective") or ""),
+                        intent=str(p_dict.get("intent") or "gated"),
+                        intent_confidence=float(p_dict.get("intent_confidence") or 1.0),
+                        primary_target=str(p_dict.get("primary_target") or ""),
+                        primary_tier=str(p_dict.get("primary_tier") or ""),
+                        rationale=str(p_dict.get("rationale") or ""),
+                    )
+                    _get_ops_ledger().record_run(
+                        p_obj,
+                        executed_target=p_obj.primary_target,
+                        status="GATE_REJECTED",
+                        latency_ms=0.0,
+                        output_preview=f"[LEDGER GATE REJECTED] {reason}".strip(),
+                        reasoning_trace="Operator rejected execution through ImmutableLedger.",
+                        artifacts=[{"type": "capsule", "label": f"Rejected {decided['gate_id']}", "detail": f"Merkle {decided['merkle_root'][:12]}"}],
+                        model_used=p_obj.primary_target,
+                        session_id=str(run_doc.get("session_id") or ""),
+                    )
+                except Exception:
+                    pass
+            self._send_json({"ok": True, "resumed": False, **decided})
+            return
+
+        if not auto_resume or eng.get_drain_mode().get("draining"):
+            self._send_json({
+                "ok": True,
+                "resumed": False,
+                "note": "Approved in ImmutableLedger; awaiting explicit resume (or drain lift)",
+                **decided,
+            })
+            return
+
+        saved_run = eng.get_run(op_id)
+        saved_sid = str(saved_run.get("session_id") or "") if saved_run else ""
+        stashed_ctx = _pop_gated_chat_context(op_id)
+        try:
+            resumed = eng.resume_run(
+                op_id,
+                lambda obj, pln, s_in: self._execute_capsule_plan_body(
+                    obj,
+                    pln,
+                    execute_model=execute_model,
+                    session_id=saved_sid,
+                    persist_session_turn=persist_turn or bool(stashed_ctx),
+                    chat_context=stashed_ctx,
+                ),
+            )
+            from src.memoryos.ops_console import OperationPlan
+            pd = resumed["plan"]
+            p_obj = OperationPlan(
+                op_id=op_id,
+                objective=str(pd["objective"]),
+                intent=str(pd["intent"]),
+                intent_confidence=float(pd["intent_confidence"]),
+                primary_target=str(pd["primary_target"]),
+                primary_tier=str(pd["primary_tier"]),
+                fallback_chain=list(pd.get("fallback_chain") or []),
+                preflight_actions=list(pd.get("preflight_actions") or []),
+                hardware_guard=str(pd.get("hardware_guard") or "nominal"),
+                rationale=str(pd.get("rationale") or ""),
+            )
+            _get_ops_ledger().record_run(
+                p_obj,
+                executed_target=resumed["executed_target"],
+                status=resumed["status"],
+                latency_ms=resumed["latency_ms"],
+                output_preview=resumed["content"][:4000],
+                reasoning_trace=resumed["reasoning_trace"],
+                artifacts=[{"type": "capsule", "label": f"Merkle {resumed['merkle_root'][:12]}", "detail": f"Gate Approved {decided['gate_id']}"}],
+                model_used=resumed["model_used"],
+                session_id=resumed.get("session_id") or "",
+            )
+            self._send_json({"ok": True, "resumed": True, "gate_id": decided["gate_id"], **resumed})
+        except (LedgerGateError, CapsuleStateError) as exc:
+            self._send_json({"ok": False, "error": str(exc)}, status=409)
+        except CapsuleError as exc:
+            self._send_json({"ok": False, "resumed": False, "status": "FAILED", "op_id": op_id, "error": str(exc)}, status=502)
+
+    def _handle_capsule_drain(self, body: Dict[str, Any]) -> None:
+        draining = body.get("draining")
+        if not isinstance(draining, bool):
+            self._send_json({"ok": False, "error": "Provide boolean 'draining' (true/false)"}, status=400)
+            return
+        for s_key in ("reason", "actor"):
+            if s_key in body and body.get(s_key) is not None and not isinstance(body.get(s_key), str):
+                self._send_json({"ok": False, "error": f"'{s_key}' must be a string"}, status=400)
+                return
+        reason = str(body.get("reason") or "")
+        actor = str(body.get("actor") or "operator")
+        res = _get_capsule_engine().set_drain_mode(draining, reason=reason, actor=actor)
+        self._send_json({"ok": True, **res})
+
+    def _handle_capsule_resume(self, body: Dict[str, Any]) -> None:
+        try:
+            from src.memoryos.carbon_capsule import (
+                CapsuleError,
+                CapsuleStateError,
+                LedgerGateError,
+                is_valid_op_id,
+            )
+            from src.memoryos.ops_console import OperationPlan
+        except ImportError:
+            from memoryos.carbon_capsule import (
+                CapsuleError,
+                CapsuleStateError,
+                LedgerGateError,
+                is_valid_op_id,
+            )
+            from memoryos.ops_console import OperationPlan
+
+        for b_key in ("resume_all_drained", "execute_model"):
+            if b_key in body and not isinstance(body.get(b_key), bool):
+                self._send_json({"ok": False, "error": f"'{b_key}' must be a boolean"}, status=400)
+                return
+
+        execute_model = bool(body.get("execute_model", False))
+        resume_all = bool(body.get("resume_all_drained", False))
+        eng = _get_capsule_engine()
+
+        def _resume_single(target_op_id: str) -> Dict[str, Any]:
+            stashed_ctx = _pop_gated_chat_context(target_op_id)
+            out = eng.resume_run(
+                target_op_id,
+                lambda obj, pln, s_in: self._execute_capsule_plan_body(
+                    obj,
+                    pln,
+                    execute_model=execute_model,
+                    persist_session_turn=bool(stashed_ctx),
+                    chat_context=stashed_ctx,
+                ),
+            )
+            pd = out["plan"]
+            p_obj = OperationPlan(
+                op_id=target_op_id,
+                objective=str(pd["objective"]),
+                intent=str(pd["intent"]),
+                intent_confidence=float(pd["intent_confidence"]),
+                primary_target=str(pd["primary_target"]),
+                primary_tier=str(pd["primary_tier"]),
+                fallback_chain=list(pd.get("fallback_chain") or []),
+                preflight_actions=list(pd.get("preflight_actions") or []),
+                hardware_guard=str(pd.get("hardware_guard") or "nominal"),
+                rationale=str(pd.get("rationale") or ""),
+            )
+            _get_ops_ledger().record_run(
+                p_obj,
+                executed_target=out["executed_target"],
+                status=out["status"],
+                latency_ms=out["latency_ms"],
+                output_preview=out["content"][:4000],
+                reasoning_trace=out["reasoning_trace"],
+                artifacts=[{"type": "capsule", "label": f"Merkle {out['merkle_root'][:12]}", "detail": "Resumed from sealed checkpoint"}],
+                model_used=out["model_used"],
+                session_id=out.get("session_id") or "",
+            )
+            return out
+
+        if resume_all:
+            if eng.get_drain_mode().get("draining"):
+                self._send_json(
+                    {"ok": False, "error": "Node is currently DRAINING; disable drain mode before resuming checkpoints"},
+                    status=409,
+                )
+                return
+            drained = eng.list_runs(status="PAUSED_DRAIN", limit=50, oldest_first=True)
+            approved_waiting = eng.list_runs(status="GATE_APPROVED", limit=50, oldest_first=True)
+            resumed_list: List[Dict[str, Any]] = []
+            failed_list: List[Dict[str, Any]] = []
+            for item in drained + approved_waiting:
+                item_op_id = str(item["op_id"])
+                try:
+                    resumed_list.append(_resume_single(item_op_id))
+                except (LedgerGateError, CapsuleStateError, CapsuleError, KeyError, ValueError) as exc:
+                    failed_list.append({"op_id": item_op_id, "error": str(exc)})
+            self._send_json(
+                {
+                    "ok": True,
+                    "resumed_count": len(resumed_list),
+                    "resumed": resumed_list,
+                    "failed_count": len(failed_list),
+                    "failed": failed_list,
+                }
+            )
+            return
+
+        op_id = str(body.get("op_id") or "").strip() if isinstance(body.get("op_id"), str) else ""
+        if not is_valid_op_id(op_id):
+            self._send_json({"ok": False, "error": "Provide a valid 'op_id' or set 'resume_all_drained': true"}, status=400)
+            return
+        try:
+            single_out = _resume_single(op_id)
+            self._send_json({"ok": True, **single_out})
+        except KeyError as exc:
+            self._send_json({"ok": False, "error": str(exc)}, status=404)
+        except (LedgerGateError, CapsuleStateError) as exc:
+            self._send_json({"ok": False, "error": str(exc)}, status=409)
+        except CapsuleError as exc:
+            self._send_json({"ok": False, "status": "FAILED", "op_id": op_id, "error": str(exc)}, status=502)
+        except ValueError as exc:
+            self._send_json({"ok": False, "error": str(exc)}, status=400)
+
+    def _handle_capsule_verify(self, body: Dict[str, Any]) -> None:
+        try:
+            from src.memoryos.carbon_capsule import verify_against_local_ledger, verify_proof_capsule
+        except ImportError:
+            from memoryos.carbon_capsule import verify_against_local_ledger, verify_proof_capsule
+
+        if "check_local_ledger" in body and not isinstance(body.get("check_local_ledger"), bool):
+            self._send_json({"ok": False, "error": "'check_local_ledger' must be a boolean"}, status=400)
+            return
+
+        check_local = bool(body.get("check_local_ledger", False))
+        if "capsule" in body:
+            target_cap = body.get("capsule")
+        elif "schema" in body or "checkpoints" in body:
+            target_cap = body
+        else:
+            self._send_json({"ok": False, "error": "Provide 'capsule' object (or .jproof.json payload)"}, status=400)
+            return
+
+        if check_local and isinstance(target_cap, dict):
+            rep = verify_against_local_ledger(target_cap, _get_control_plane_ledger())
+        else:
+            rep = verify_proof_capsule(target_cap)
+        self._send_json(rep)
+
+    def _handle_trust_receipt_verify(self, body: Dict[str, Any]) -> None:
+        try:
+            from src.memoryos.trust_receipts import verify_trust_receipt
+        except ImportError:
+            from memoryos.trust_receipts import verify_trust_receipt
+
+        if "check_local_ledger" in body and not isinstance(body.get("check_local_ledger"), bool):
+            self._send_json({"ok": False, "error": "'check_local_ledger' must be a boolean"}, status=400)
+            return
+
+        check_local = bool(body.get("check_local_ledger", False))
+        if "receipt" in body:
+            target_rec = body.get("receipt")
+        elif "receipt_id" in body or "schema" in body:
+            target_rec = body
+        else:
+            self._send_json({"ok": False, "error": "Provide 'receipt' object (or .jtrust.json payload)"}, status=400)
+            return
+
+        ledger_obj = _get_control_plane_ledger() if check_local else None
+        rep = verify_trust_receipt(target_rec, ledger=ledger_obj)
+        self._send_json(rep)
+
+    def _handle_trust_receipt_from_capsule(self, body: Dict[str, Any]) -> None:
+        try:
+            from src.memoryos.carbon_capsule import is_valid_op_id
+            from src.memoryos.trust_receipts import render_trust_receipt_markdown
+        except ImportError:
+            from memoryos.carbon_capsule import is_valid_op_id
+            from memoryos.trust_receipts import render_trust_receipt_markdown
+
+        op_id = str(body.get("op_id") or "").strip()
+        if not is_valid_op_id(op_id):
+            self._send_json({"ok": False, "error": "Provide a valid capsule 'op_id'"}, status=400)
+            return
+        cap_doc = _get_capsule_engine().export_capsule(op_id)
+        if cap_doc is None:
+            self._send_json({"ok": False, "error": "Capsule not found", "op_id": op_id}, status=404)
+            return
+        receipt = _get_trust_receipt_store().mint_from_capsule(cap_doc, frank_model=_get_frank_model())
+        self._send_json({
+            "ok": True,
+            "receipt": receipt,
+            "markdown": render_trust_receipt_markdown(receipt),
+        })
+
+    def _handle_issue_fix(self, body: Dict[str, Any]) -> None:
+        try:
+            from src.memoryos.issue_fixer import (
+                FrankIssueFixer,
+                IssueFixError,
+                parse_github_issue_ref,
+                validate_test_command,
+            )
+            from src.memoryos.trust_receipts import redact_secrets
+        except ImportError:
+            from memoryos.issue_fixer import (
+                FrankIssueFixer,
+                IssueFixError,
+                parse_github_issue_ref,
+                validate_test_command,
+            )
+            from memoryos.trust_receipts import redact_secrets
+
+        if "execute_model" in body and not isinstance(body.get("execute_model"), bool):
+            self._send_json({"ok": False, "error": "'execute_model' must be a boolean"}, status=400)
+            return
+
+        raw_files = body.get("target_files")
+        if raw_files is not None:
+            if not isinstance(raw_files, list) or any(not isinstance(x, str) for x in raw_files):
+                self._send_json({"ok": False, "error": "'target_files' must be a list of relative path strings"}, status=400)
+                return
+
+        raw_edits = body.get("file_edits")
+        if raw_edits is not None:
+            if not isinstance(raw_edits, list) or any(not isinstance(x, dict) for x in raw_edits):
+                self._send_json({"ok": False, "error": "'file_edits' must be a list of edit objects"}, status=400)
+                return
+
+        raw_timeout = body.get("timeout_seconds", 30.0)
+        if isinstance(raw_timeout, bool) or not isinstance(raw_timeout, (int, float)):
+            self._send_json({"ok": False, "error": "'timeout_seconds' must be a number"}, status=400)
+            return
+
+        issue_ref = str(body.get("issue_ref") or body.get("issue_url") or "").strip()
+        issue_title = str(body.get("issue_title") or body.get("title") or "").strip()
+        issue_body = str(body.get("issue_body") or body.get("body") or "").strip()
+        test_cmd = body.get("test_command")
+        primary_target = str(body.get("primary_target") or body.get("target") or "auto:d3").strip()
+        reviewer_target = str(body.get("reviewer_target") or "groq:llama-3.3-70b-versatile").strip()
+        execute_model = bool(body.get("execute_model", False))
+
+        if issue_ref:
+            try:
+                parse_github_issue_ref(issue_ref)
+            except ValueError as exc:
+                self._send_json({"ok": False, "error": str(exc)}, status=400)
+                return
+
+        if not issue_ref and not issue_title and not issue_body:
+            self._send_json(
+                {"ok": False, "error": "Provide 'issue_ref' (e.g. owner/repo#42) or 'issue_title'/'issue_body'"},
+                status=400,
+            )
+            return
+
+        if test_cmd is not None and (
+            (isinstance(test_cmd, str) and test_cmd.strip())
+            or (isinstance(test_cmd, list) and len(test_cmd) > 0)
+        ):
+            try:
+                validate_test_command(test_cmd)
+            except ValueError as exc:
+                self._send_json({"ok": False, "error": str(exc)}, status=400)
+                return
+
+        def _gateway_call(prompt_txt: str, target_id: str) -> Dict[str, Any]:
+            gw = self._execute_gateway_completion(target_id, prompt_txt, [], use_cache=False)
+            return {
+                "model_used": f"{gw.get('provider_key', 'gateway')}:{gw.get('model_name', target_id)}",
+                "content": str(gw.get("content") or ""),
+                "error": gw.get("error"),
+                "latency_ms": gw.get("latency_ms", 0.0),
+            }
+
+        cap_op_id = ""
+        cap_merkle = ""
+        cap_digest = ""
+        cap_eng = _get_capsule_engine()
+        obj_label = issue_title or issue_ref or issue_body[:120]
+        try:
+            gpu_s, mod_s, vlt_s, fm_inst = _collect_capsule_snapshots(obj_label)
+            begun = cap_eng.begin_run(
+                f"[Issue Fix] {obj_label}",
+                frank_model=fm_inst,
+                requested_target=primary_target,
+                prefer_local=(primary_target == "studio:frank"),
+                require_gate=False,
+                honor_drain=False,
+                gpu_profile=gpu_s,
+                models_info=mod_s,
+                vault_facts=vlt_s,
+            )
+            cap_op_id = str(begun["op_id"])
+        except Exception:
+            cap_op_id = ""
+
+        cap_info_holder: Dict[str, str] = {}
+
+        def _seal_capsule_before_receipt(summary_ctx: Dict[str, Any]) -> Dict[str, str]:
+            if not cap_op_id:
+                return {}
+            sealed = cap_eng.seal_output(
+                cap_op_id,
+                executed_target=str(summary_ctx.get("selected_model") or primary_target),
+                model_used=str(summary_ctx.get("selected_model") or primary_target),
+                status="COMPLETE" if summary_ctx.get("ok") else "FAILED",
+                content=str(summary_ctx.get("solver_summary") or obj_label),
+                reasoning_trace=str(summary_ctx.get("review_notes") or "")[:2000],
+                latency_ms=float(summary_ctx.get("latency_ms") or 0.0),
+                error=str(summary_ctx.get("error") or ""),
+            )
+            m_root = str(sealed.get("merkle_root") or "")
+            exp_cap = cap_eng.export_capsule(cap_op_id) or {}
+            c_dig = str(exp_cap.get("capsule_digest_sha256") or "")
+            cap_info_holder.update(op_id=cap_op_id, merkle_root=m_root, capsule_digest_sha256=c_dig)
+            return cap_info_holder
+
+        fixer = FrankIssueFixer(
+            repo_root=REPO_ROOT,
+            receipt_store=_get_trust_receipt_store(),
+            frank_model=_get_frank_model(),
+        )
+        try:
+            res = fixer.fix_issue(
+                issue_ref=issue_ref,
+                issue_title=issue_title,
+                issue_body=issue_body,
+                target_files=raw_files,
+                file_edits=raw_edits,
+                test_command=test_cmd,
+                timeout_seconds=float(raw_timeout),
+                primary_target=primary_target,
+                reviewer_target=reviewer_target,
+                execute_model=execute_model,
+                solver_fn=_gateway_call if execute_model else None,
+                reviewer_fn=_gateway_call if execute_model else None,
+                capsule_op_id=cap_op_id,
+                capsule_sealer=_seal_capsule_before_receipt if cap_op_id else None,
+            )
+        except ValueError as exc:
+            self._send_json({"ok": False, "error": redact_secrets(str(exc), max_chars=400)}, status=400)
+            return
+        except IssueFixError as exc:
+            self._send_json({"ok": False, "error": redact_secrets(str(exc), max_chars=400)}, status=400)
+            return
+
+        if cap_info_holder.get("op_id"):
+            res["capsule"] = dict(cap_info_holder)
+
+        self._send_json(res)
+
+    def _execute_gateway_completion(
+        self,
+        req_model: str,
+        last_prompt: str,
+        history: List[Dict[str, str]],
+        use_cache: bool = True,
+    ) -> Dict[str, Any]:
+        """Shared failover + cache + cooldown cascade for /v1/chat/completions and /v1/messages."""
+        t0 = time.perf_counter()
+        cache = _get_gateway_cache() if use_cache else None
+        if cache is not None:
+            hit = cache.get(req_model, last_prompt, history=history)
+            if hit is not None:
+                latency = round((time.perf_counter() - t0) * 1000, 2)
+                _get_failover_log().record(
+                    requested_model=req_model,
+                    resolved_provider=f"{hit['provider']} (Cache)",
+                    resolved_model=hit["model"],
+                    degraded=False,
+                    cache_hit=True,
+                    latency_ms=latency,
+                )
+                return {
+                    "content": hit["content"],
+                    "provider_key": hit["provider"],
+                    "model_name": hit["model"],
+                    "degraded": False,
+                    "cache_hit": True,
+                    "failover_reason": "",
+                    "latency_ms": latency,
+                }
+
+        model_name, provider_key, is_ollama = self._resolve_target(req_model, last_prompt, False, check_cooldown=True)
+        content = ""
+        err = ""
+        degraded = False
+        failover_reason = ""
+        short_key = _PROVIDER_TO_SHORT.get(provider_key, "")
+
+        try:
+            if req_model == "studio:frank":
+                content = _run_frank_turn(last_prompt)["content"]
+            elif is_ollama:
+                content, err = self._call_ollama_chat(model_name, last_prompt, history=history, image_base64=None)
+            elif short_key and _get_cooldown_ring().is_cooled_down(short_key):
+                err = f"{provider_key}: active HTTP 429 cooldown"
+            else:
+                content, err = self._call_cloud_direct(provider_key, model_name, last_prompt, history=history, image_base64=None)
+        except Exception as exc:
+            err = str(exc)
+
+        # Automatic quota-exhaustion / cooldown failover -> Local Ollama -> Built-in Frank-v1 ($0.00)
+        if err or not content:
+            failover_reason = err or f"{provider_key} returned empty output"
+            degraded = True
+            ol_content, ol_err = self._call_ollama_chat("qwen2.5-coder:7b", last_prompt, history=history, image_base64=None)
+            if ol_content and not ol_err:
+                content = ol_content
+                provider_key, model_name = "Local Ollama", "qwen2.5-coder:7b"
+            else:
+                content = _run_frank_turn(last_prompt)["content"]
+                provider_key, model_name = "Jupiter Built-in", "Frank-v1"
+
+        latency = round((time.perf_counter() - t0) * 1000, 2)
+        if cache is not None and not degraded and content:
+            try:
+                cache.put(req_model, last_prompt, content, model_name, provider_key, history=history)
+            except Exception:
+                pass
+        gw_out_toks = max(1, len(content) // 4) if content else 0
+        _record_studio_inference(
+            model_name,
+            provider_key in {"Local Ollama", "Jupiter Built-in"},
+            len(last_prompt),
+            latency,
+            success=True,
+            tokens_out=gw_out_toks,
+        )
+        _get_failover_log().record(
+            requested_model=req_model,
+            resolved_provider=provider_key,
+            resolved_model=model_name,
+            degraded=degraded,
+            cache_hit=False,
+            failover_reason=failover_reason,
+            latency_ms=latency,
+        )
+        return {
+            "content": content,
+            "provider_key": provider_key,
+            "model_name": model_name,
+            "degraded": degraded,
+            "cache_hit": False,
+            "failover_reason": failover_reason,
+            "latency_ms": latency,
+        }
+
+    @staticmethod
+    def _extract_gateway_prompt_and_history(
+        raw_msgs: Any,
+        system_prefix: str = "",
+    ) -> Tuple[Optional[str], List[Dict[str, str]], Optional[str]]:
+        if not isinstance(raw_msgs, list) or not raw_msgs:
+            return None, [], "'messages' must be a non-empty list"
+        sys_parts: List[str] = [system_prefix.strip()] if system_prefix.strip() else []
         turns: List[Dict[str, str]] = []
         for m in raw_msgs:
             if not isinstance(m, dict):
@@ -2897,56 +5257,37 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
                 sys_parts.append(txt.strip())
             elif role in {"user", "assistant"}:
                 turns.append({"role": role, "content": txt})
-
         if not turns:
-            self._send_json({"error": {"message": "No user message content provided", "type": "invalid_request_error"}}, status=400)
-            return
-
+            return None, [], "No user message content provided"
         last_prompt = turns[-1]["content"]
         if sys_parts:
             last_prompt = "\n\n".join(sys_parts) + "\n\n" + last_prompt
-        history = _sanitize_history(turns[:-1])
+        return last_prompt, _sanitize_history(turns[:-1]), None
+
+    def _handle_openai_v1_chat(self, body: Dict[str, Any]) -> None:
+        """OpenAI-compatible /v1/chat/completions failover gateway for CLI/IDE coding tools."""
+        last_prompt, history, err_msg = self._extract_gateway_prompt_and_history(body.get("messages"))
+        if err_msg or last_prompt is None:
+            self._send_json({"error": {"message": err_msg or "Invalid messages", "type": "invalid_request_error"}}, status=400)
+            return
 
         req_model = str(body.get("model") or "auto:d3").strip() or "auto:d3"
         if ":" not in req_model and req_model in {"gpt-4o", "gpt-4o-mini", "default", "auto"}:
             req_model = "auto:d3"
 
-        t0 = time.perf_counter()
-        model_name, provider_key, is_ollama = self._resolve_target(req_model, last_prompt, False)
-        content = ""
-        err = ""
-        try:
-            if req_model == "studio:frank":
-                content = _run_frank_turn(last_prompt)["content"]
-            elif is_ollama:
-                content, err = self._call_ollama_chat(model_name, last_prompt, history=history, image_base64=None)
-            else:
-                content, err = self._call_cloud_direct(provider_key, model_name, last_prompt, history=history, image_base64=None)
-        except Exception as exc:
-            err = str(exc)
-
-        # Automatic quota-exhaustion failover -> Local Ollama -> Built-in Frank-v1 ($0.00)
-        if err or not content:
-            ol_content, ol_err = self._call_ollama_chat("qwen2.5-coder:7b", last_prompt, history=history, image_base64=None)
-            if ol_content and not ol_err:
-                content, err = ol_content, ""
-                provider_key, model_name = "Local Ollama", "qwen2.5-coder:7b"
-            else:
-                content = _run_frank_turn(last_prompt)["content"]
-                err = ""
-                provider_key, model_name = "Jupiter Built-in", "Frank-v1"
-
-        latency = round((time.perf_counter() - t0) * 1000, 2)
-        _record_studio_inference(model_name, provider_key in {"Local Ollama", "Jupiter Built-in"}, len(last_prompt), latency, success=True)
-
+        use_cache = body.get("cache", True) is not False
+        out = self._execute_gateway_completion(req_model, last_prompt, history, use_cache=use_cache)
+        content = out["content"]
         comp_id = f"chatcmpl-{uuid.uuid4().hex[:16]}"
         created = int(time.time())
-        resolved_id = f"{provider_key}:{model_name}"
+        resolved_id = f"{out['provider_key']}:{out['model_name']}"
 
         if bool(body.get("stream")):
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "text/event-stream; charset=utf-8")
             self.send_header("Cache-Control", "no-cache")
+            self.send_header("X-MemoryOS-Cache", "hit" if out["cache_hit"] else "miss")
+            self.send_header("X-MemoryOS-Degraded", "true" if out["degraded"] else "false")
             self._send_security_headers()
             self.end_headers()
             chunk_doc = {
@@ -2974,6 +5315,8 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
             "object": "chat.completion",
             "created": created,
             "model": resolved_id,
+            "degraded": out["degraded"],
+            "cache_hit": out["cache_hit"],
             "choices": [
                 {
                     "index": 0,
@@ -2987,6 +5330,190 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
                 "total_tokens": prompt_toks + comp_toks,
             },
         })
+
+    def _handle_anthropic_v1_messages(self, body: Dict[str, Any]) -> None:
+        """Anthropic /v1/messages failover gateway compatibility endpoint."""
+        raw_sys = body.get("system")
+        sys_txt = ""
+        if isinstance(raw_sys, str):
+            sys_txt = raw_sys
+        elif isinstance(raw_sys, list):
+            sys_txt = "\n".join(str(b.get("text") or "") for b in raw_sys if isinstance(b, dict) and b.get("text"))
+        last_prompt, history, err_msg = self._extract_gateway_prompt_and_history(body.get("messages"), system_prefix=sys_txt)
+        if err_msg or last_prompt is None:
+            self._send_json({"type": "error", "error": {"type": "invalid_request_error", "message": err_msg or "Invalid messages"}}, status=400)
+            return
+
+        req_model = str(body.get("model") or "auto:d3").strip() or "auto:d3"
+        if ":" not in req_model:
+            req_model = "auto:d3"
+        use_cache = body.get("cache", True) is not False
+        out = self._execute_gateway_completion(req_model, last_prompt, history, use_cache=use_cache)
+        content = out["content"]
+        msg_id = f"msg_{uuid.uuid4().hex[:18]}"
+        resolved_id = f"{out['provider_key']}:{out['model_name']}"
+        prompt_toks = max(1, len(last_prompt) // 4)
+        comp_toks = max(1, len(content) // 4)
+
+        if bool(body.get("stream")):
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("X-MemoryOS-Cache", "hit" if out["cache_hit"] else "miss")
+            self.send_header("X-MemoryOS-Degraded", "true" if out["degraded"] else "false")
+            self._send_security_headers()
+            self.end_headers()
+            ev_start = {"type": "message_start", "message": {"id": msg_id, "type": "message", "role": "assistant", "model": resolved_id, "content": [], "stop_reason": None, "usage": {"input_tokens": prompt_toks, "output_tokens": 0}}}
+            ev_blk = {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}}
+            ev_delta = {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": content}}
+            ev_blk_stop = {"type": "content_block_stop", "index": 0}
+            ev_stop = {"type": "message_stop"}
+            sse = (
+                f"event: message_start\ndata: {json.dumps(ev_start)}\n\n"
+                f"event: content_block_start\ndata: {json.dumps(ev_blk)}\n\n"
+                f"event: content_block_delta\ndata: {json.dumps(ev_delta)}\n\n"
+                f"event: content_block_stop\ndata: {json.dumps(ev_blk_stop)}\n\n"
+                f"event: message_stop\ndata: {json.dumps(ev_stop)}\n\n"
+            )
+            self.wfile.write(sse.encode("utf-8"))
+            self.wfile.flush()
+            return
+
+        self._send_json({
+            "id": msg_id,
+            "type": "message",
+            "role": "assistant",
+            "model": resolved_id,
+            "degraded": out["degraded"],
+            "cache_hit": out["cache_hit"],
+            "content": [{"type": "text", "text": content}],
+            "stop_reason": "end_turn",
+            "usage": {"input_tokens": prompt_toks, "output_tokens": comp_toks},
+        })
+
+    def _handle_anthropic_v1_count_tokens(self, body: Dict[str, Any]) -> None:
+        """Lightweight Anthropic /v1/messages/count_tokens compatibility shim."""
+        raw_sys = body.get("system")
+        sys_txt = raw_sys if isinstance(raw_sys, str) else ""
+        if isinstance(raw_sys, list):
+            sys_txt = "\n".join(str(b.get("text") or "") for b in raw_sys if isinstance(b, dict) and b.get("text"))
+        last_prompt, history, _ = self._extract_gateway_prompt_and_history(body.get("messages"), system_prefix=sys_txt)
+        total_chars = len(sys_txt) + len(last_prompt or "") + sum(len(str(h.get("content") or "")) for h in (history or []))
+        self._send_json({"input_tokens": max(1, total_chars // 4)})
+
+    @staticmethod
+    def _cpu_hash_embedding(text: str, dims: int = 384) -> List[float]:
+        """Zero-VRAM deterministic CPU feature-hashing fallback when Ollama is offline."""
+        import hashlib
+        import math
+
+        d = max(32, min(1536, int(dims or 384)))
+        vec = [0.0] * d
+        clean = str(text or "").lower()
+        tokens = re.findall(r"[a-z0-9_]{2,}", clean)
+        shingles = [clean[i : i + 3] for i in range(max(0, min(len(clean) - 2, 1200)))]
+        for feat in tokens + shingles:
+            digest = hashlib.blake2b(feat.encode("utf-8", errors="ignore"), digest_size=8).digest()
+            idx = int.from_bytes(digest[:4], "little") % d
+            sign = 1.0 if (digest[4] & 1) == 0 else -1.0
+            vec[idx] += sign
+        norm = math.sqrt(sum(v * v for v in vec)) or 1.0
+        return [round(v / norm, 6) for v in vec]
+
+    def _handle_openai_v1_embeddings(self, body: Dict[str, Any]) -> None:
+        """OpenAI-compatible POST /v1/embeddings backed by 0 MB VRAM CPU Ollama or deterministic CPU hash."""
+        raw_input = body.get("input")
+        texts: List[str] = []
+        if isinstance(raw_input, str):
+            if raw_input.strip():
+                texts = [raw_input]
+        elif isinstance(raw_input, list):
+            for item in raw_input[:64]:
+                if isinstance(item, str) and item.strip():
+                    texts.append(item)
+        if not texts:
+            self._send_json(
+                {"error": {"message": "Provide a non-empty 'input' string or list of strings", "type": "invalid_request_error"}},
+                status=400,
+            )
+            return
+
+        req_model = str(body.get("model") or "nomic-embed-text").strip() or "nomic-embed-text"
+        try:
+            req_dims = int(body.get("dimensions") or 768)
+        except Exception:
+            req_dims = 768
+
+        ollama_url = (_resolve_ollama_host() or "http://127.0.0.1:11434").rstrip("/") + "/api/embeddings"
+        embed_model = "nomic-embed-text" if req_model in ("auto:d3", "text-embedding-3-small", "text-embedding-ada-002") else req_model
+        vectors: List[List[float]] = []
+        degraded = req_model == "frank-cpu-hash"
+        used_model = embed_model
+        embedder_backend = f"ollama:{embed_model}"
+
+        if not degraded:
+            for txt in texts:
+                payload = json.dumps(
+                    {
+                        "model": embed_model,
+                        "prompt": txt[:8000],
+                        "options": {"num_gpu": 0, "num_thread": 4},
+                    }
+                ).encode("utf-8")
+                req = urllib.request.Request(
+                    ollama_url,
+                    data=payload,
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                try:
+                    with urllib.request.urlopen(req, timeout=8) as resp:
+                        res_data = json.loads(resp.read().decode("utf-8"))
+                        emb = res_data.get("embedding")
+                        if isinstance(emb, list) and emb:
+                            vectors.append([float(x) for x in emb])
+                            continue
+                except Exception:
+                    pass
+                degraded = True
+                break
+
+        if degraded:
+            clamped_dims = max(32, min(1536, req_dims))
+            used_model = f"frank-cpu-hash-{clamped_dims}"
+            embedder_backend = f"cpu_hash:{used_model}"
+            # Re-embed the full batch in one uniform space so partial Ollama success never mixes spaces.
+            vectors = [self._cpu_hash_embedding(txt, dims=clamped_dims) for txt in texts]
+
+        actual_dims = len(vectors[0]) if vectors else 0
+        total_toks = sum(max(1, len(t) // 4) for t in texts)
+        resp_doc: Dict[str, Any] = {
+            "object": "list",
+            "data": [
+                {"object": "embedding", "index": idx, "embedding": vec}
+                for idx, vec in enumerate(vectors)
+            ],
+            "model": used_model,
+            "embedder_backend": embedder_backend,
+            "dims": actual_dims,
+            "degraded": degraded,
+            "vram_mb": 0.0,
+            "usage": {"prompt_tokens": total_toks, "total_tokens": total_toks},
+        }
+        if degraded and req_model != "frank-cpu-hash":
+            resp_doc["warning"] = (
+                f"Degraded from {embed_model} to deterministic {used_model}; "
+                "hash vectors are not interoperable with semantic Ollama vectors."
+            )
+        out_payload = json.dumps(resp_doc).encode("utf-8")
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(out_payload)))
+        self.send_header("X-MemoryOS-Degraded", "true" if degraded else "false")
+        self.send_header("X-MemoryOS-Embedder", f"{embedder_backend}|{actual_dims}")
+        self._send_security_headers()
+        self.end_headers()
+        self._write_bytes(out_payload)
 
     @staticmethod
     def _classify_workload(prompt: str, has_image: bool) -> str:
@@ -3009,66 +5536,79 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
             pass
         return "balanced"
 
-    def _resolve_target(self, target: str, prompt: str, has_image: bool) -> Tuple[str, str, bool]:
+    def _resolve_target(self, target: str, prompt: str, has_image: bool, check_cooldown: bool = False) -> Tuple[str, str, bool]:
         target_str = str(target or "auto:d3").strip()
         if target_str == "studio:frank":
             return "Frank-v1", "Jupiter Studio Built-In (Frank)", False
+
+        def _usable(short: str) -> bool:
+            if not _is_provider_usable(short):
+                return False
+            if check_cooldown:
+                try:
+                    return not _get_cooldown_ring().is_cooled_down(short)
+                except Exception:
+                    return True
+            return True
+
         if target_str == "auto:d3":
             status = get_cloud_provider_status()
             workload = self._classify_workload(prompt, has_image)
 
             if workload == "fast_code":
-                if status.get("groq", {}).get("configured") and _is_provider_usable("groq"):
+                if status.get("groq", {}).get("configured") and _usable("groq"):
                     return GROQ_MODEL_MAP["Qwen3.8-27B"], "Groq Cloud", False
-                if status.get("cerebras", {}).get("configured") and _is_provider_usable("cerebras"):
+                if status.get("cerebras", {}).get("configured") and _usable("cerebras"):
                     return CEREBRAS_MODEL_MAP["Qwen3.8-27B"], "Cerebras Cloud", False
 
             if workload == "architecture":
-                if status["amd_tokenlab"]["configured"] and _is_provider_usable("cloud"):
+                if status["amd_tokenlab"]["configured"] and _usable("cloud"):
                     return "DeepSeek-V4.1-Flash", "AMD Token Lab", False
-                if status.get("openrouter", {}).get("configured") and _is_provider_usable("openrouter"):
+                if status.get("openrouter", {}).get("configured") and _usable("openrouter"):
                     return OPENROUTER_MODEL_MAP["DeepSeek-V4.1-Flash"], "OpenRouter", False
 
             if workload == "large_design":
-                if status["amd_tokenlab"]["configured"] and _is_provider_usable("cloud"):
+                if status["amd_tokenlab"]["configured"] and _usable("cloud"):
                     return "Gemma-4-31B-IT", "AMD Token Lab", False
-                if status.get("openrouter", {}).get("configured") and _is_provider_usable("openrouter"):
+                if status.get("openrouter", {}).get("configured") and _usable("openrouter"):
                     return OPENROUTER_MODEL_MAP["Gemma-4-31B-IT"], "OpenRouter", False
 
             if workload == "cheap_bg":
-                if status["amd_tokenlab"]["configured"] and _is_provider_usable("cloud"):
+                if status["amd_tokenlab"]["configured"] and _usable("cloud"):
                     return "MiniCPM5-2B", "AMD Token Lab", False
-                if status.get("groq", {}).get("configured") and _is_provider_usable("groq"):
+                if status.get("groq", {}).get("configured") and _usable("groq"):
                     return GROQ_MODEL_MAP["MiniCPM5-2B"], "Groq Cloud", False
-                if status.get("cerebras", {}).get("configured") and _is_provider_usable("cerebras"):
+                if status.get("cerebras", {}).get("configured") and _usable("cerebras"):
                     return CEREBRAS_MODEL_MAP["MiniCPM5-2B"], "Cerebras Cloud", False
 
             total_chars = len(prompt)
             decision = select_model_with_d3(prompt_text=prompt, has_image=has_image, context_chars=total_chars)
             selected_model = decision.get("selected_model", "Gemma-4-31B-IT")
             # Cascade across configured & usable cloud accelerators -> live local Lemonade -> Local Ollama
-            if status["amd_tokenlab"]["configured"] and _is_provider_usable("cloud"):
+            if status["amd_tokenlab"]["configured"] and _usable("cloud"):
                 return selected_model, "AMD Token Lab", False
-            if status.get("groq", {}).get("configured") and _is_provider_usable("groq"):
+            if status.get("groq", {}).get("configured") and _usable("groq"):
                 return GROQ_MODEL_MAP.get(selected_model, "llama-3.3-70b-versatile"), "Groq Cloud", False
-            if status.get("openrouter", {}).get("configured") and _is_provider_usable("openrouter"):
+            if status.get("openrouter", {}).get("configured") and _usable("openrouter"):
                 return OPENROUTER_MODEL_MAP.get(selected_model, "deepseek/deepseek-chat"), "OpenRouter", False
-            if status.get("cerebras", {}).get("configured") and _is_provider_usable("cerebras"):
+            if status.get("cerebras", {}).get("configured") and _usable("cerebras"):
                 return CEREBRAS_MODEL_MAP.get(selected_model, "llama-3.3-70b"), "Cerebras Cloud", False
-            if status["nvidia_brev"]["configured"] and _is_provider_usable("nv"):
+            if status["nvidia_brev"]["configured"] and _usable("nv"):
                 nv_model = NVIDIA_MODEL_MAP.get(selected_model, "meta/llama-3.3-70b-instruct")
                 return nv_model, "NVIDIA NIM", False
-            if status["digitalocean_mi300x"]["configured"] and _is_provider_usable("do"):
+            if status["digitalocean_mi300x"]["configured"] and _usable("do"):
                 do_model = DO_MODEL_MAP.get(selected_model, "meta-llama/Llama-3.3-70B-Instruct")
                 return do_model, "DigitalOcean MI300X", False
-            if status.get("huggingface", {}).get("configured") and _is_provider_usable("hf"):
+            if status.get("huggingface", {}).get("configured") and _usable("hf"):
                 hf_model = "Qwen/Qwen2.5-VL-72B-Instruct" if has_image else "Qwen/Qwen2.5-Coder-32B-Instruct"
                 return hf_model, "Hugging Face Router", False
-            if status.get("openai", {}).get("configured") and _is_provider_usable("openai"):
+            if status.get("openai", {}).get("configured") and _usable("openai"):
                 oai_model = "gpt-4o" if has_image else "gpt-4o-mini"
                 return oai_model, "OpenAI Cloud", False
-            if status.get("gemini", {}).get("configured") and _is_provider_usable("gemini"):
+            if status.get("gemini", {}).get("configured") and _usable("gemini"):
                 return GEMINI_MODEL_MAP.get(selected_model, "gemini-3.8-flash"), "Google Gemini API", False
+            if status.get("mistral", {}).get("configured") and _usable("mistral"):
+                return MISTRAL_MODEL_MAP.get(selected_model, "mistral-small-latest"), "Mistral Cloud", False
             _, lemon_url = _get_lemonade_credentials()
             lemon_ok, lemon_models = _probe_lemonade_endpoint(lemon_url, 0.5)
             if lemon_ok and lemon_models:
@@ -3089,6 +5629,10 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
 
         if target_str.startswith("groq:"):
             return target_str.split(":", 1)[1], "Groq Cloud", False
+
+        if target_str.startswith("mistral:"):
+            m_name = target_str.split(":", 1)[1].strip() or "mistral-small-latest"
+            return m_name, "Mistral Cloud", False
 
         if target_str.startswith("openrouter:"):
             return target_str.split(":", 1)[1], "OpenRouter", False
@@ -3131,6 +5675,9 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
         if "Groq" in provider_key:
             api_key, base_url = _get_groq_credentials()
             return api_key, base_url, False
+        if "Mistral" in provider_key:
+            api_key, base_url = _get_mistral_credentials()
+            return api_key, base_url, False
         if "OpenAI" in provider_key:
             api_key, base_url = _get_openai_credentials()
             return api_key, base_url, False
@@ -3159,10 +5706,13 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
     def _has_real_api_key(api_key: str) -> bool:
         return _is_configured_key(
             api_key,
+            "your-key-here",
             "tl-your-tokenlab-key-here",
             "your-token-lab-api-key-here",
             "gsk_your-groq-key-here",
             "your-groq-api-key-here",
+            "your-mistral-key-here",
+            "your-mistral-api-key-here",
             "sk-or-your-openrouter-key-here",
             "your-openrouter-api-key-here",
             "csk-your-cerebras-key-here",
@@ -3224,6 +5774,7 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
                 http_err.close()
             except Exception:
                 pass
+        detail = re.sub(r"(Bearer\s+)[A-Za-z0-9._\-]{8,}", r"\1[REDACTED]", detail)
         if http_err.code == 429:
             return RuntimeError(f"{provider_label}: rate limited (HTTP 429). Wait a few seconds and retry.")
         if http_err.code in (401, 403):
@@ -3421,7 +5972,10 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
                 break
             except urllib.error.HTTPError as http_err:
                 detail = ""
+                retry_after = None
                 try:
+                    if getattr(http_err, "headers", None):
+                        retry_after = http_err.headers.get("Retry-After")
                     detail = http_err.read().decode("utf-8", errors="replace")[:400]
                 except Exception:
                     pass
@@ -3430,7 +5984,7 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
                         http_err.close()
                     except Exception:
                         pass
-                recorded = _record_provider_runtime_error(provider_key, http_err.code, detail)
+                recorded = _record_provider_runtime_error(provider_key, http_err.code, detail, retry_after=retry_after)
                 is_quota = _is_quota_or_billing_detail(http_err.code, detail)
                 if not is_quota and http_err.code in (429, 502, 503, 504) and idx + 1 < len(candidate_models):
                     time.sleep(0.5)
@@ -3468,6 +6022,8 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
                 hydra_targets.append(("NVIDIA NIM", NVIDIA_MODEL_MAP.get(model_name, "meta/llama-3.3-70b-instruct"), False))
             if "DigitalOcean" not in provider_key and cloud_stat["digitalocean_mi300x"]["configured"] and _is_provider_usable("do"):
                 hydra_targets.append(("DigitalOcean MI300X", DO_MODEL_MAP.get(model_name, "meta-llama/Llama-3.3-70B-Instruct"), False))
+            if "Mistral" not in provider_key and cloud_stat.get("mistral", {}).get("configured") and _is_provider_usable("mistral"):
+                hydra_targets.append(("Mistral Cloud", MISTRAL_MODEL_MAP.get(model_name, "mistral-small-latest"), False))
             _, lemon_url = _get_lemonade_credentials()
             lemon_ok, lemon_models = _probe_lemonade_endpoint(lemon_url, 0.5)
             if lemon_ok and lemon_models:
@@ -3707,7 +6263,10 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
             return str(content), ""
         except urllib.error.HTTPError as http_err:
             detail = ""
+            retry_after = None
             try:
+                if getattr(http_err, "headers", None):
+                    retry_after = http_err.headers.get("Retry-After")
                 detail = http_err.read().decode("utf-8", errors="replace")[:300]
             except Exception:
                 pass
@@ -3716,7 +6275,7 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
                     http_err.close()
                 except Exception:
                     pass
-            recorded = _record_provider_runtime_error(provider_key, http_err.code, detail)
+            recorded = _record_provider_runtime_error(provider_key, http_err.code, detail, retry_after=retry_after)
             return "", recorded or f"{provider_key}: HTTP {http_err.code} {detail}".strip()
         except Exception as exc:
             return "", str(exc)
@@ -3793,7 +6352,22 @@ def main():
         default=os.getenv("JUPITER_STUDIO_REQUIRE_TOKEN", "").strip().lower() in ("1", "true", "yes"),
         help="Require a per-launch access token even on loopback (blocks other local processes).",
     )
+    parser.add_argument(
+        "--acp",
+        action="store_true",
+        help="Run Agent Client Protocol (JSON-RPC 2.0 over stdio) server for Zed & JetBrains IDEs.",
+    )
     args = parser.parse_args()
+
+    if args.acp:
+        try:
+            from src.memoryos.acp_stdio import main as acp_main
+        except ImportError:
+            from memoryos.acp_stdio import main as acp_main
+        acp_cwd = Path(args.workspace).expanduser().resolve() if args.workspace else REPO_ROOT
+        if not acp_cwd.is_dir():
+            acp_cwd = REPO_ROOT
+        sys.exit(acp_main(["--cwd", str(acp_cwd)]))
 
     if not (1 <= args.port <= 65535):
         raise ValueError(f"Invalid port {args.port}: expected 1..65535")

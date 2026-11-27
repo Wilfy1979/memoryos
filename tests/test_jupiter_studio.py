@@ -35,16 +35,71 @@ class TestJupiterStudioHandler(unittest.TestCase):
         self.handler.end_headers = MagicMock()
 
     def test_resolve_target_auto_d3(self) -> None:
-        with patch.dict(os.environ, {"TOKENLAB_API_KEY": "test-ci-tokenlab-key"}):
+        # Isolate from the developer's real .env: fast_code prompts legitimately prefer
+        # Groq/Cerebras LPUs when those keys exist, so blank them to test the Token Lab path.
+        isolated = {"TOKENLAB_API_KEY": "test-ci-tokenlab-key", "GROQ_API_KEY": "", "CEREBRAS_API_KEY": ""}
+        with patch.dict(os.environ, isolated):
             model, provider, is_local = self.handler._resolve_target("auto:d3", "Write a Python script", False)
         self.assertFalse(is_local)
         self.assertIn("AMD Token Lab", provider)
+
+    def test_resolve_target_mistral_prefix(self) -> None:
+        model, provider, is_local = self.handler._resolve_target("mistral:codestral-latest", "Hi", False)
+        self.assertEqual(model, "codestral-latest")
+        self.assertEqual(provider, "Mistral Cloud")
+        self.assertFalse(is_local)
+        empty_m, _, _ = self.handler._resolve_target("mistral:", "Hi", False)
+        self.assertEqual(empty_m, "mistral-small-latest")
+
+    def test_mistral_credentials_and_status(self) -> None:
+        with patch.dict(os.environ, {"MISTRAL_API_KEY": "test-ci-mistral-key", "MISTRAL_BASE_URL": "file:///etc/passwd"}):
+            key, base, is_local = JupiterStudioHandler._resolve_cloud_credentials("Mistral Cloud")
+            from src.memoryos.router import get_cloud_provider_status
+            status = get_cloud_provider_status()
+        self.assertEqual(key, "test-ci-mistral-key")
+        self.assertEqual(base, "https://api.mistral.ai/v1")
+        self.assertFalse(is_local)
+        self.assertTrue(status["mistral"]["configured"])
+
+        for placeholder in ("your-key-here", "your-mistral-key-here", "your-mistral-api-key-here"):
+            with patch.dict(os.environ, {"MISTRAL_API_KEY": placeholder}):
+                self.assertFalse(JupiterStudioHandler._has_real_api_key(placeholder))
+                content, err = self.handler._call_cloud_direct("Mistral Cloud", "mistral-small-latest", "ping")
+                self.assertEqual(content, "")
+                self.assertIn("not configured", err)
 
     def test_resolve_target_ollama(self) -> None:
         model, provider, is_local = self.handler._resolve_target("ollama:qwen2.5-coder:7b", "Hi", False)
         self.assertEqual(model, "qwen2.5-coder:7b")
         self.assertTrue(is_local)
         self.assertEqual(provider, "Local Ollama")
+
+    def test_sent_files_persisted_with_chat_turn(self) -> None:
+        import tempfile
+        from apps.jupiter_studio import _append_studio_turn, _get_studio_session_detail, _list_studio_sent_files
+        with tempfile.TemporaryDirectory() as tmp:
+            db_file = Path(tmp) / "test_sessions.sqlite"
+            sid = _append_studio_turn(
+                session_id=None,
+                target="studio:frank",
+                user_text="Audit these files",
+                assistant_text="Audit complete.",
+                meta_label="Frank-v1 [LIVE] · 12 ms",
+                uploaded_files=[{"name": "notes.txt", "content": "hello world"}],
+                workspace_files=["README.md"],
+                has_image=True,
+                db_path=db_file,
+            )
+            detail = _get_studio_session_detail(sid, db_path=db_file)
+            self.assertIsNotNone(detail)
+            assert detail is not None
+            self.assertEqual(len(detail["messages"]), 2)
+            self.assertIn("file:notes.txt", detail["messages"][0]["meta_label"])
+            self.assertIn("ws:README.md", detail["messages"][0]["meta_label"])
+            self.assertIn("img:attached_image", detail["messages"][0]["meta_label"])
+            self.assertEqual(len(detail["sent_files"]), 3)
+            all_sent = _list_studio_sent_files(db_path=db_file)
+            self.assertEqual(len(all_sent), 3)
 
     def test_workspace_files_endpoint(self) -> None:
         self.handler.path = "/api/workspace/files"
@@ -720,6 +775,47 @@ class TestJupiterStudioHandler(unittest.TestCase):
         self.assertIn("lemonade:Qwen3-4B-Instruct-2507-GGUF", STUDIO_HTML)
         self.assertIn("syncCloudOptGroup", STUDIO_HTML)
 
+    def test_control_centre_mission_control_and_ledger_transparency(self) -> None:
+        import tempfile
+        from pathlib import Path
+        from apps.jupiter_studio_ui import STUDIO_HTML
+        from src.memoryos.ops_console import OperationPlan, OperationsLedger
+
+        for token in (
+            "cc-kpi-ops",
+            "cc-kpi-providers",
+            "formatLedgerLatency",
+            "latency-outlier",
+            "route-graph",
+            "Why Selected",
+            "Alternatives Considered",
+        ):
+            self.assertIn(token, STUDIO_HTML)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = OperationsLedger(Path(tmp) / "ops_test.sqlite3")
+            plan = OperationPlan(
+                op_id="op-test-99",
+                objective="Route code audit cleanly",
+                intent="fast_code",
+                intent_confidence=0.92,
+                primary_target="cloud:DeepSeek-V4.1-Flash",
+                primary_tier="tokenlab",
+                fallback_chain=["groq:llama-3.3-70b-versatile", "studio:frank"],
+                preflight_actions=[],
+                hardware_guard="0 MB VRAM",
+                local_vram_free_mb=8192,
+                local_vram_total_mb=8192,
+                resources_online=3,
+                rationale="Selected free AMD Token Lab endpoint with 2 ready fallbacks.",
+            )
+            ledger.record_run(plan, executed_target="cloud:DeepSeek-V4.1-Flash", status="COMPLETE", latency_ms=12500.0)
+            self.assertEqual(ledger.count_runs(), 1)
+            recent = ledger.list_recent(limit=5)
+            self.assertEqual(len(recent), 1)
+            self.assertEqual(recent[0]["rationale"], plan.rationale)
+            self.assertEqual(recent[0]["fallback_chain"], ["groq:llama-3.3-70b-versatile", "studio:frank"])
+
 
 class LiveStudioServerMixin:
     """Shared loopback server fixture (NOT a TestCase, so importing it never re-runs tests)."""
@@ -959,13 +1055,138 @@ class TestJupiterStudioLiveHTTP(LiveStudioServerMixin, unittest.TestCase):
             "${currentAttachedImageName}",
             "${primaryTarget}",
             "${challengerTarget}",
+            "selectSession",
         ):
             self.assertNotIn(forbidden, js)
+        self.assertNotIn("<svg", STUDIO_HTML.lower())
+        self.assertIn(".btn-mini.active", STUDIO_HTML)
         self.assertIn("function escapeHtml(", js)
         self.assertIn("function copyCodeBlock(", js)
+        self.assertIn("function openSession(", js)
         self.assertIn('class="ws-file-cb"', js)
         self.assertIn("function loadSessions(", js)
         self.assertIn("function openCommandPalette(", js)
+
+    def test_sse_stream_resume_replay_buffer(self) -> None:
+        from apps.jupiter_studio import _get_sse_replay, _record_sse_event
+        op_id = "op-replay-test-1"
+        s1 = _record_sse_event(op_id, "ops_plan", {"op_id": op_id})
+        s2 = _record_sse_event(op_id, "delta", {"delta": "hello"})
+        _record_sse_event(op_id, "done", {"latency_ms": 5})
+        self.assertEqual(s1, 1)
+        full = _get_sse_replay(op_id, after_seq=0)
+        self.assertIsNotNone(full)
+        assert full is not None
+        self.assertTrue(full["done"])
+        self.assertEqual(len(full["events"]), 3)
+        partial = _get_sse_replay(op_id, after_seq=s2)
+        assert partial is not None
+        self.assertEqual([e["event"] for e in partial["events"]], ["done"])
+        status, _, raw = self._raw_request("GET", f"/api/chat/resume/{op_id}?after=1")
+        self.assertEqual(status, 200)
+        body = json.loads(raw)
+        self.assertEqual([e["event"] for e in body["events"]], ["delta", "done"])
+
+    def test_openai_v1_embeddings_endpoint_and_connector_ui(self) -> None:
+        # 1. Reject empty input with 400
+        st_bad, _, raw_bad = self._raw_request(
+            "POST",
+            "/v1/embeddings",
+            body=json.dumps({"input": "   "}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        )
+        self.assertEqual(st_bad, 400)
+
+        # 2. Deterministic CPU hash embedding fallback (0 MB VRAM, L2-normalized, deterministic)
+        st_ok, hdrs_ok, raw_ok = self._raw_request(
+            "POST",
+            "/v1/embeddings",
+            body=json.dumps({"model": "frank-cpu-hash", "input": ["MemoryOS Glass Box", "Jupiter Studio MCP"], "dimensions": 128}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        )
+        self.assertEqual(st_ok, 200)
+        emb_doc = json.loads(raw_ok)
+        self.assertEqual(emb_doc["object"], "list")
+        self.assertEqual(emb_doc["dims"], 128)
+        self.assertIn("cpu_hash:frank-cpu-hash-128", emb_doc["embedder_backend"])
+        self.assertIn("cpu_hash:frank-cpu-hash-128|128", hdrs_ok.get("x-memoryos-embedder", ""))
+        self.assertEqual(len(emb_doc["data"]), 2)
+        self.assertEqual(len(emb_doc["data"][0]["embedding"]), 128)
+        norm_sq = sum(x * x for x in emb_doc["data"][0]["embedding"])
+        self.assertAlmostEqual(norm_sq, 1.0, places=3)
+
+        # Determinism check: identical input -> identical vector
+        _, _, raw_ok2 = self._raw_request(
+            "POST",
+            "/v1/embeddings",
+            body=json.dumps({"model": "frank-cpu-hash", "input": ["MemoryOS Glass Box"], "dimensions": 128}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        )
+        self.assertEqual(emb_doc["data"][0]["embedding"], json.loads(raw_ok2)["data"][0]["embedding"])
+
+        # Default fallback width matches nomic-embed-text 768 dims when Ollama is unreachable
+        with patch("apps.jupiter_studio._resolve_ollama_host", return_value="http://127.0.0.1:1"):
+            st_deg, _, raw_deg = self._raw_request(
+                "POST",
+                "/v1/embeddings",
+                body=json.dumps({"model": "nomic-embed-text", "input": "Fallback check"}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+            )
+            self.assertEqual(st_deg, 200)
+            deg_doc = json.loads(raw_deg)
+            self.assertTrue(deg_doc["degraded"])
+            self.assertEqual(deg_doc["dims"], 768)
+            self.assertIn("warning", deg_doc)
+
+    def test_mcp_stdio_parse_review_and_error_short_circuit(self) -> None:
+        from src.memoryos.mcp_stdio import parse_review, _call_tool
+        # Line-anchored, last-match wins, fail-closed on missing verdict
+        self.assertEqual(parse_review("This is not VERDICT: PASS.\nVERDICT: PASS WITH CONDITIONS\nCONFIDENCE: 91%\n"), {"verdict": "PASS WITH CONDITIONS", "confidence": 91})
+        self.assertEqual(parse_review("No verdict here"), {"verdict": "REJECTED", "confidence": 0})
+        # Short-circuit when primary fails
+        with patch("src.memoryos.mcp_stdio._call_jupiter_chat", return_value={"error": "HTTP 402", "content": "", "model_used": "x", "latency_ms": 5.0}):
+            res = _call_tool("consensus_review", {"task": "Test"})
+            doc = json.loads(res["content"][0]["text"])
+            self.assertEqual(doc["verdict"], "REJECTED")
+            self.assertEqual(doc["confidence"], 0)
+            self.assertIsNone(doc["reviewer_model"])
+
+        # Mid-batch Ollama failure must re-hash all items in one uniform space (no mixed vectors)
+        fake_sem = MagicMock()
+        fake_sem.__enter__.return_value.read.return_value = json.dumps({"embedding": [0.99] * 768}).encode("utf-8")
+        with patch("apps.jupiter_studio._resolve_ollama_host", return_value="http://127.0.0.1:11434"), patch(
+            "urllib.request.urlopen", side_effect=[fake_sem, RuntimeError("ollama timeout")]
+        ):
+            st_mix, _, raw_mix = self._raw_request(
+                "POST",
+                "/v1/embeddings",
+                body=json.dumps({"model": "nomic-embed-text", "input": ["first item", "second item"]}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+            )
+            self.assertEqual(st_mix, 200)
+            mix_doc = json.loads(raw_mix)
+            self.assertTrue(mix_doc["degraded"])
+            self.assertIn("cpu_hash:", mix_doc["embedder_backend"])
+            self.assertNotEqual(mix_doc["data"][0]["embedding"], [0.99] * 768)
+
+        # Anthropic count_tokens shim
+        st_cnt, _, raw_cnt = self._raw_request(
+            "POST",
+            "/v1/messages/count_tokens",
+            body=json.dumps({"messages": [{"role": "user", "content": "Count these tokens cleanly"}]}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        )
+        self.assertEqual(st_cnt, 200)
+        self.assertGreaterEqual(json.loads(raw_cnt)["input_tokens"], 1)
+
+        # 3. Verify gateway status exposes /v1/embeddings and UI contains Universal Connector
+        st_gw, _, raw_gw = self._raw_request("GET", "/api/gateway/status")
+        self.assertEqual(st_gw, 200)
+        gw_doc = json.loads(raw_gw)
+        self.assertEqual(gw_doc["endpoints"]["embeddings_v1"], "/v1/embeddings")
+        from apps.jupiter_studio_ui import STUDIO_HTML
+        self.assertIn("cc-universal-connector", STUDIO_HTML)
+        self.assertIn("selectConnectorTab(", STUDIO_HTML)
 
     def test_persistent_sqlite_sessions_crud_and_chat_persistence(self) -> None:
         import tempfile
@@ -1334,6 +1555,161 @@ class TestJupiterStudioAccessToken(unittest.TestCase):
         status, _, raw = self._req("GET", "/api/health", headers={"X-Studio-Token": self.TOKEN})
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(raw)["status"], "ok")
+
+
+class BoostControlCentreAndTelemetryTests(unittest.TestCase):
+    def setUp(self) -> None:
+        import tempfile
+        import threading
+        from pathlib import Path
+        from apps.jupiter_studio import JupiterStudioHTTPServer
+
+        self._td = tempfile.TemporaryDirectory()
+        self.db_path = Path(self._td.name) / "boost_test.sqlite"
+        self._db_patch = patch("apps.jupiter_studio._get_studio_db_path", return_value=self.db_path)
+        self._db_patch.start()
+        self.server = JupiterStudioHTTPServer(("127.0.0.1", 0), JupiterStudioHandler)
+        self.port = self.server.server_address[1]
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    def tearDown(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+        self._db_patch.stop()
+        self._td.cleanup()
+
+    def _req(self, method: str, path: str, body: dict | None = None):
+        import http.client
+
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        try:
+            headers = {"Origin": f"http://127.0.0.1:{self.port}"}
+            raw_body = None
+            if body is not None:
+                headers["Content-Type"] = "application/json"
+                raw_body = json.dumps(body).encode("utf-8")
+            conn.request(method, path, body=raw_body, headers=headers)
+            resp = conn.getresponse()
+            return resp.status, json.loads(resp.read().decode("utf-8"))
+        finally:
+            conn.close()
+
+    def test_live_telemetry_gauges_sparklines_and_latency_buckets(self) -> None:
+        from apps.jupiter_studio import _record_studio_inference
+
+        # Record synthetic inferences into isolated temp DB
+        _record_studio_inference("cloud:Qwen3.8-27B", False, 400, 120.0, success=True, tokens_out=120)
+        _record_studio_inference("ollama:qwen2.5-coder:7b", True, 200, 35.0, success=True, tokens_out=40)
+        _record_studio_inference("groq:llama-3.3-70b-versatile", False, 800, 11200.0, success=False, tokens_out=0)
+
+        st, doc = self._req("GET", "/api/telemetry/live?force=1")
+        self.assertEqual(st, 200)
+        self.assertTrue(doc["ok"])
+        cur = doc["current"]
+        self.assertIn("vram_pct", cur)
+        self.assertIn("utilization_pct", cur)
+        self.assertIn("device_name", cur)
+        self.assertGreaterEqual(len(doc["history"]), 1)
+
+        tp = doc["throughput"]
+        self.assertEqual(tp["total_inferences"], 3)
+        self.assertEqual(tp["error_count"], 1)
+        self.assertGreater(tp["peak_tps"], 0.0)
+        self.assertEqual(len(tp["tps_series"]), 2)
+
+        lat = doc["latency"]
+        self.assertEqual(lat["sample_count"], 3)
+        self.assertGreaterEqual(lat["p95_ms"], lat["p50_ms"])
+        self.assertGreaterEqual(lat["p99_ms"], lat["p95_ms"])
+        bucket_map = {b["label"]: b["count"] for b in lat["buckets"]}
+        self.assertEqual(bucket_map["<50ms"], 1)
+        self.assertEqual(bucket_map["50-500ms"], 1)
+        self.assertEqual(bucket_map[">=10s"], 1)
+
+    def test_amd_devcloud_status_endpoint(self) -> None:
+        with patch("apps.jupiter_studio._http_ok", return_value={"data": [{"id": "Qwen/Qwen2.5-72B-Instruct"}]}):
+            st, doc = self._req("GET", "/api/devcloud/status")
+        self.assertEqual(st, 200)
+        self.assertTrue(doc["ok"])
+        self.assertTrue(doc["tunnel_active"])
+        self.assertIn("Qwen/Qwen2.5-72B-Instruct", doc["remote_models"])
+        self.assertEqual(doc["droplet_spec"]["size"], "gpu-mi300x1-192gb-devcloud")
+        self.assertEqual(doc["droplet_spec"]["image"], "amddeveloperclou-rocm102")
+        self.assertEqual(doc["droplet_spec"]["region"], "atl1")
+
+        with patch("apps.jupiter_studio._http_ok", return_value=None):
+            st2, doc2 = self._req("GET", "/api/devcloud/status")
+        self.assertEqual(st2, 200)
+        self.assertFalse(doc2["tunnel_active"])
+        self.assertEqual(doc2["remote_models"], [])
+
+    def test_sync_chat_records_flight_recorder_artifact_and_ui_elements_present(self) -> None:
+        st, chat_doc = self._req("POST", "/api/chat", {"prompt": "Hello Frank", "target": "studio:frank"})
+        self.assertEqual(st, 200)
+        self.assertIn("session_id", chat_doc)
+
+        st_l, ledger_doc = self._req("GET", "/api/ops/ledger")
+        self.assertEqual(st_l, 200)
+        self.assertGreaterEqual(len(ledger_doc["runs"]), 1)
+        latest = ledger_doc["runs"][0]
+        self.assertGreater(len(latest["output_preview"]), 5)
+        self.assertEqual(latest["session_id"], chat_doc["session_id"])
+
+        # Dispatch with execute_model=False on coding objective truthfully records studio:frank as executed_target
+        st_d, disp_doc = self._req("POST", "/api/ops/dispatch", {"objective": "Write a Python script", "dry_run": False})
+        self.assertEqual(st_d, 200)
+        self.assertEqual(disp_doc["executed_target"], "studio:frank")
+        self.assertIn("artifacts", disp_doc)
+
+        # Dispatch with execute_model=True invokes gateway completion
+        with patch.object(
+            JupiterStudioHandler,
+            "_execute_gateway_completion",
+            return_value={
+                "content": "def ok(): return 1",
+                "provider_key": "Groq Cloud",
+                "model_name": "llama-3.3-70b-versatile",
+                "degraded": False,
+                "latency_ms": 42.0,
+            },
+        ), patch.dict(os.environ, {"GROQ_API_KEY": "gsk_real_test_key"}):
+            st_g, gw_disp = self._req(
+                "POST",
+                "/api/ops/dispatch",
+                {"objective": "Fix this Python function bug", "dry_run": False, "execute_model": True},
+            )
+        self.assertEqual(st_g, 200)
+        self.assertEqual(gw_disp["content"], "def ok(): return 1")
+        self.assertIn("Groq Cloud:llama-3.3-70b-versatile", gw_disp["model_used"])
+
+        # /api/models exposes vllm_installed for tunneled MI300X models
+        with patch("apps.jupiter_studio._resolve_ollama_host", return_value=None), patch(
+            "apps.jupiter_studio._probe_lemonade_endpoint", return_value=(False, [])
+        ), patch(
+            "apps.jupiter_studio._http_ok",
+            side_effect=lambda u, t=0.8: {"data": [{"id": "Qwen/Qwen2.5-72B-Instruct"}]} if ":8000" in u else None,
+        ):
+            st_m, m_doc = self._req("GET", "/api/models")
+        self.assertEqual(st_m, 200)
+        self.assertTrue(m_doc["providers"]["vllm"]["ready"])
+        self.assertEqual(m_doc["vllm_installed"], ["Qwen/Qwen2.5-72B-Instruct"])
+
+        from apps.jupiter_studio_ui import STUDIO_HTML
+        for marker in (
+            "cc-live-telemetry-card",
+            "telem-spark-gpu",
+            "telem-spark-tps",
+            "telem-spark-lat",
+            "cc-devcloud-card",
+            "ops-live-objective",
+            "ops-exec-model",
+            "dispatchLiveOperation(",
+            "ledger-out-",
+            "ledger-trace-",
+            "ledger-artifacts-",
+        ):
+            self.assertIn(marker, STUDIO_HTML)
 
 
 if __name__ == "__main__":

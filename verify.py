@@ -48,6 +48,16 @@ CI_COMPILE_MODULES = [
     "src/memoryos/browser_app.py",
     "src/memoryos/cloud_video.py",
     "src/memoryos/hf_hub.py",
+    "src/memoryos/hardware_fabric.py",
+    "src/memoryos/gateway_cache.py",
+    "src/memoryos/local_context_bridge.py",
+    "src/memoryos/mcp_stdio.py",
+    "src/memoryos/acp_stdio.py",
+    "src/memoryos/trust_receipts.py",
+    "src/memoryos/issue_fixer.py",
+    "src/memoryos/neural_trace.py",
+    "src/memoryos/carbon_capsule.py",
+    "src/memoryos/integrations/riva_voice.py",
     "src/memoryos/server.py",
     "src/memoryos/core/neural_memory_graph.py",
     "src/memoryos/grant_ledger.py",
@@ -73,6 +83,13 @@ CI_TEST_MODULES = [
     "tests/test_cloud_video.py",
     "tests/test_hf_hub.py",
     "tests/test_studio_adversarial.py",
+    "tests/test_hardware_fabric.py",
+    "tests/test_gateway_cache.py",
+    "tests/test_audit_hardening.py",
+    "tests/test_carbon_capsule.py",
+    "tests/test_acp_stdio.py",
+    "tests/test_issue_fixer_and_receipts.py",
+    "tests/test_wayback_machine.py",
 ]
 
 _STATE_FIXTURES = (
@@ -321,6 +338,29 @@ def _run_live_mse_gate() -> Dict[str, Any]:
     }
 
 
+def _run_live_fabric_baseline() -> Dict[str, Any]:
+    from src.memoryos.hardware_fabric import get_hardware_fabric_snapshot
+
+    t0 = time.perf_counter()
+    snap = get_hardware_fabric_snapshot(probe_wsl_cli=False, probe_accelerators=False)
+    elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+    fp = snap["footprint"]
+    stor = snap["storage"]
+    side = snap["sidecar"]
+    return {
+        "passed": bool(snap.get("ok")) and float(fp.get("pid_compute_vram_mb", 0.0)) == 0.0,
+        "process_rss_mb": fp["process_rss_mb"],
+        "pid_compute_vram_mb": fp["pid_compute_vram_mb"],
+        "system_ram_available_mb": fp["system_ram_available_mb"],
+        "system_ram_total_mb": fp["system_ram_total_mb"],
+        "volume_count": stor["volume_count"],
+        "total_free_gb": stor["total_free_gb"],
+        "hot_ssd_mount": stor.get("hot_ssd_mount"),
+        "wsl_processors_pinned": side.get("processors_pinned"),
+        "probe_latency_ms": elapsed_ms,
+    }
+
+
 def _print_human_report(report: Dict[str, Any]) -> None:
     env = report["environment"]
     print("=" * 68)
@@ -373,6 +413,14 @@ def _print_human_report(report: Dict[str, Any]) -> None:
         f"avg={mse['avg_ms']:.3f} ms, p99={mse['p99_ms']:.3f} ms ({mse['pct_of_144fps_budget']:.2f}% of 144Hz budget)"
     )
 
+    fab = c["fabric_baseline"]
+    print(
+        f"[{'PASS' if fab['passed'] else 'FAIL'}] Sovereign Fabric & Footprint: "
+        f"RSS={fab['process_rss_mb']:.1f} MB | Compute VRAM={fab['pid_compute_vram_mb']:.1f} MB | "
+        f"Storage={fab['volume_count']} vol ({fab['total_free_gb']:.1f} GB free, HotSSD={fab['hot_ssd_mount'] or 'none'}) | "
+        f"WSL={fab['wsl_processors_pinned'] or 'unfenced'} cores ({fab['probe_latency_ms']:.1f} ms)"
+    )
+
     print("-" * 68)
     print(f"OVERALL VERIFICATION: {'PASS' if report['all_passed'] else 'FAIL'}")
 
@@ -392,6 +440,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             "ewc_audit": _run_live_ewc_audit(),
             "frank_demo": _run_live_frank_demo(),
             "mse_gate": _run_live_mse_gate(),
+            "fabric_baseline": _run_live_fabric_baseline(),
         }
         report = {
             "environment": _collect_environment(),

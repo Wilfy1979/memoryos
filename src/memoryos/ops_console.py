@@ -127,6 +127,7 @@ def _select_live_local_target(
     provider_key: str,
     ollama_installed: List[str],
     lemonade_installed: List[str],
+    vllm_installed: Optional[List[str]] = None,
 ) -> Optional[str]:
     """Ensure local candidates resolve to an actually installed model when possible."""
     if provider_key == "ollama":
@@ -144,6 +145,12 @@ def _select_live_local_target(
         if wanted in lemonade_installed:
             return f"lemonade:{wanted}"
         return f"lemonade:{lemonade_installed[0]}"
+    if provider_key == "vllm" and vllm_installed:
+        wanted = default_target.split(":", 1)[1]
+        for m in vllm_installed:
+            if m == wanted or wanted.lower() in m.lower():
+                return f"vllm:{m}"
+        return f"vllm:{vllm_installed[0]}"
     return default_target
 
 
@@ -216,6 +223,7 @@ class OperationsPlanner:
         providers = m_info.get("providers") or {}
         ollama_installed = list(m_info.get("ollama_installed") or [])
         lemonade_installed = list(m_info.get("lemonade_installed") or [])
+        vllm_installed = list(m_info.get("vllm_installed") or [])
         resources_online = sum(
             1 for k, v in providers.items()
             if k != "auto" and isinstance(v, dict) and v.get("ready")
@@ -264,7 +272,7 @@ class OperationsPlanner:
                 continue
             if needs_vram and vram_tight and not prefer_local:
                 continue
-            actual_target = _select_live_local_target(target_id, prov_key, ollama_installed, lemonade_installed)
+            actual_target = _select_live_local_target(target_id, prov_key, ollama_installed, lemonade_installed, vllm_installed)
             if not actual_target or actual_target in seen_targets:
                 continue
             seen_targets.add(actual_target)
@@ -335,10 +343,30 @@ class OperationsLedger:
                     hardware_guard TEXT NOT NULL,
                     preflight_json TEXT NOT NULL,
                     status TEXT NOT NULL,
-                    latency_ms REAL NOT NULL
+                    latency_ms REAL NOT NULL,
+                    rationale TEXT NOT NULL DEFAULT '',
+                    fallback_chain_json TEXT NOT NULL DEFAULT '[]',
+                    output_preview TEXT NOT NULL DEFAULT '',
+                    reasoning_trace TEXT NOT NULL DEFAULT '',
+                    artifacts_json TEXT NOT NULL DEFAULT '[]',
+                    model_used TEXT NOT NULL DEFAULT '',
+                    session_id TEXT NOT NULL DEFAULT ''
                 )
                 """
             )
+            for alter_sql in (
+                "ALTER TABLE ops_run_log ADD COLUMN rationale TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE ops_run_log ADD COLUMN fallback_chain_json TEXT NOT NULL DEFAULT '[]'",
+                "ALTER TABLE ops_run_log ADD COLUMN output_preview TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE ops_run_log ADD COLUMN reasoning_trace TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE ops_run_log ADD COLUMN artifacts_json TEXT NOT NULL DEFAULT '[]'",
+                "ALTER TABLE ops_run_log ADD COLUMN model_used TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE ops_run_log ADD COLUMN session_id TEXT NOT NULL DEFAULT ''",
+            ):
+                try:
+                    conn.execute(alter_sql)
+                except sqlite3.OperationalError:
+                    pass
             conn.commit()
 
     def record_run(
@@ -348,15 +376,26 @@ class OperationsLedger:
         executed_target: str,
         status: str,
         latency_ms: float,
+        output_preview: str = "",
+        reasoning_trace: str = "",
+        artifacts: Optional[Sequence[Dict[str, Any]]] = None,
+        model_used: str = "",
+        session_id: str = "",
     ) -> None:
         now_iso = datetime.now(timezone.utc).isoformat()
+        safe_artifacts: List[Dict[str, Any]] = []
+        for item in (artifacts or [])[:20]:
+            if isinstance(item, dict):
+                safe_artifacts.append(dict(item))
         with self._connect() as conn:
             conn.execute(
                 """
                 INSERT OR REPLACE INTO ops_run_log
                 (op_id, created_at, objective, intent, intent_confidence, primary_target,
-                 executed_target, hardware_guard, preflight_json, status, latency_ms)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 executed_target, hardware_guard, preflight_json, status, latency_ms,
+                 rationale, fallback_chain_json, output_preview, reasoning_trace,
+                 artifacts_json, model_used, session_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     plan.op_id,
@@ -370,9 +409,63 @@ class OperationsLedger:
                     json.dumps(plan.preflight_actions),
                     status,
                     round(float(latency_ms), 2),
+                    str(plan.rationale or "")[:600],
+                    json.dumps(list(plan.fallback_chain or [])),
+                    str(output_preview or "")[:4000],
+                    str(reasoning_trace or "")[:4000],
+                    json.dumps(safe_artifacts),
+                    str(model_used or "")[:160],
+                    str(session_id or "")[:80],
                 ),
             )
             conn.commit()
+
+    @staticmethod
+    def _hydrate_row(row: sqlite3.Row) -> Dict[str, Any]:
+        item = dict(row)
+        try:
+            item["preflight_actions"] = json.loads(item.pop("preflight_json", "[]"))
+        except Exception:
+            item["preflight_actions"] = []
+        try:
+            item["fallback_chain"] = json.loads(item.pop("fallback_chain_json", "[]"))
+        except Exception:
+            item["fallback_chain"] = []
+        try:
+            parsed_art = json.loads(item.pop("artifacts_json", "[]"))
+            item["artifacts"] = parsed_art if isinstance(parsed_art, list) else []
+        except Exception:
+            item["artifacts"] = []
+        if not item.get("rationale"):
+            conf_pct = round(float(item.get("intent_confidence") or 0.0) * 100)
+            item["rationale"] = (
+                f"Frank-v1 classified intent as '{item.get('intent', 'n/a')}' ({conf_pct}% conf); "
+                f"executed {item.get('executed_target', 'auto')} under guard={item.get('hardware_guard', 'nominal')}."
+            )
+        return item
+
+    def count_runs(self) -> int:
+        with self._connect() as conn:
+            row = conn.execute("SELECT COUNT(*) AS cnt FROM ops_run_log").fetchone()
+        return int(row["cnt"] if row else 0)
+
+    def get_run(self, op_id: str) -> Optional[Dict[str, Any]]:
+        clean_id = str(op_id or "").strip()
+        if not clean_id:
+            return None
+        with self._connect() as conn:
+            row = conn.execute(
+                """
+                SELECT op_id, created_at, objective, intent, intent_confidence,
+                       primary_target, executed_target, hardware_guard,
+                       preflight_json, status, latency_ms, rationale, fallback_chain_json,
+                       output_preview, reasoning_trace, artifacts_json, model_used, session_id
+                FROM ops_run_log
+                WHERE op_id = ?
+                """,
+                (clean_id,),
+            ).fetchone()
+        return self._hydrate_row(row) if row else None
 
     def list_recent(self, limit: int = 25) -> List[Dict[str, Any]]:
         safe_limit = max(1, min(100, int(limit)))
@@ -381,19 +474,12 @@ class OperationsLedger:
                 """
                 SELECT op_id, created_at, objective, intent, intent_confidence,
                        primary_target, executed_target, hardware_guard,
-                       preflight_json, status, latency_ms
+                       preflight_json, status, latency_ms, rationale, fallback_chain_json,
+                       output_preview, reasoning_trace, artifacts_json, model_used, session_id
                 FROM ops_run_log
                 ORDER BY created_at DESC
                 LIMIT ?
                 """,
                 (safe_limit,),
             ).fetchall()
-        out: List[Dict[str, Any]] = []
-        for r in rows:
-            item = dict(r)
-            try:
-                item["preflight_actions"] = json.loads(item.pop("preflight_json", "[]"))
-            except Exception:
-                item["preflight_actions"] = []
-            out.append(item)
-        return out
+        return [self._hydrate_row(r) for r in rows]

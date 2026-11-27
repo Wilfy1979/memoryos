@@ -168,6 +168,13 @@ GROQ_MODEL_MAP: Dict[str, str] = {
     "MiniCPM5-2B": os.getenv("GROQ_FAST_MODEL", "llama-3.1-8b-instant"),
 }
 
+MISTRAL_MODEL_MAP: Dict[str, str] = {
+    "Gemma-4-31B-IT": os.getenv("MISTRAL_VISION_MODEL", "mistral-small-latest"),
+    "Qwen3.8-27B": os.getenv("MISTRAL_CODE_MODEL", "codestral-latest"),
+    "DeepSeek-V4.1-Flash": os.getenv("MISTRAL_LONG_CONTEXT_MODEL", "mistral-medium-latest"),
+    "MiniCPM5-2B": os.getenv("MISTRAL_FAST_MODEL", "ministral-8b-latest"),
+}
+
 OPENROUTER_MODEL_MAP: Dict[str, str] = {
     "Gemma-4-31B-IT": os.getenv("OPENROUTER_VISION_MODEL", "google/gemma-3-27b-it"),
     "Qwen3.8-27B": os.getenv("OPENROUTER_CODE_MODEL", "qwen/qwen-2.5-coder-32b-instruct"),
@@ -195,6 +202,15 @@ def _get_groq_credentials() -> tuple[str, str]:
     key = os.getenv("GROQ_API_KEY", "").strip()
     base_url = os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1").strip().rstrip("/")
     return key, base_url
+
+
+def _get_mistral_credentials() -> tuple[str, str]:
+    """Return (api_key, normalized_base_url) for Mistral La Plateforme (OpenAI-compatible)."""
+    key = os.getenv("MISTRAL_API_KEY", "").strip()
+    raw_url = os.getenv("MISTRAL_BASE_URL", "https://api.mistral.ai/v1").strip().rstrip("/")
+    if not raw_url.startswith(("https://", "http://127.0.0.1", "http://localhost", "http://[::1]")):
+        raw_url = "https://api.mistral.ai/v1"
+    return key, raw_url
 
 
 def _get_openrouter_credentials() -> tuple[str, str]:
@@ -346,6 +362,7 @@ def get_cloud_provider_status() -> Dict[str, Any]:
     hf_key = (os.getenv("HF_TOKEN") or os.getenv("HUGGINGFACE_API_KEY") or "").strip()
     hf_base = os.getenv("HF_BASE_URL", "https://router.huggingface.co/v1").strip().rstrip("/")
     groq_key, groq_base = _get_groq_credentials()
+    mistral_key, mistral_base = _get_mistral_credentials()
     or_key, or_base = _get_openrouter_credentials()
     cer_key, cer_base = _get_cerebras_credentials()
     openai_key, openai_base = _get_openai_credentials()
@@ -388,6 +405,18 @@ def get_cloud_provider_status() -> Dict[str, Any]:
             "transport": transport,
             "hardware": "Groq LPU Inference Cloud",
             "model_map": GROQ_MODEL_MAP,
+        },
+        "mistral": {
+            "configured": _is_configured_key(
+                mistral_key,
+                "your-key-here",
+                "your-mistral-key-here",
+                "your-mistral-api-key-here",
+            ),
+            "base_url": mistral_base,
+            "transport": transport,
+            "hardware": "Mistral La Plateforme (EU Cloud)",
+            "model_map": MISTRAL_MODEL_MAP,
         },
         "openrouter": {
             "configured": _is_configured_key(
