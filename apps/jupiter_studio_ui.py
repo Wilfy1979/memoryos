@@ -2747,8 +2747,8 @@ STUDIO_HTML = r"""<!DOCTYPE html>
       <div class="cc-card" style="background:var(--bg-rail); border-color:var(--border-strong);">
         <div class="cc-card-head">
           <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-            <span class="cc-title" style="font-size:13px; color:var(--text);">JUPITER OPERATING CENTRE · The Operating Environment for Intelligence</span>
-            <span class="branch-pill">OBSERVE · OPERATE · VERIFY</span>
+            <span class="cc-title" style="font-size:13px; color:var(--text);">JUPITER OPERATING CENTRE · See What Happens Behind the Answer</span>
+            <span class="branch-pill">TRACK · REVIEW · VERIFY</span>
             <span class="branch-pill" id="cc-health-badge">Probing...</span>
             <span class="branch-pill" id="cc-ledger-badge">Ledger Unverified</span>
           </div>
@@ -3025,7 +3025,7 @@ STUDIO_HTML = r"""<!DOCTYPE html>
       <div class="cc-card">
         <div class="cc-card-head">
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <span class="cc-title">Operations Run Ledger (Flight Recorder)</span>
+            <span class="cc-title">Activity Log (Flight Recorder)</span>
             <span class="branch-pill">Click any row to inspect outputs &amp; artifacts</span>
           </div>
           <button class="btn-mini" id="btn-ledger-demo" onclick="toggleLedgerDemoMode()" title="Swap personal history rows for clean benchmark showcase examples before screenshots">Demo Safe: OFF</button>
