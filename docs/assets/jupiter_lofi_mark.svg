@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Jupiter Lo-Fi Mark">
+  <defs>
+    <clipPath id="p"><circle cx="64" cy="64" r="34"/></clipPath>
+    <clipPath id="fr"><rect x="0" y="64" width="128" height="64"/></clipPath>
+    <clipPath id="br"><rect x="0" y="0" width="128" height="64"/></clipPath>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="26" fill="#05070B" stroke="#F4EFE6" stroke-opacity="0.25" stroke-width="2"/>
+  <g clip-path="url(#br)">
+    <ellipse cx="64" cy="64" rx="52" ry="17" transform="rotate(-20 64 64)" fill="none" stroke="#94A3B8" stroke-opacity="0.55" stroke-width="3"/>
+  </g>
+  <g clip-path="url(#p)">
+    <circle cx="64" cy="64" r="34" fill="#EFE8DC"/>
+    <rect x="26" y="45" width="76" height="4" fill="#0B1020"/>
+    <rect x="26" y="74" width="76" height="4" fill="#0B1020"/>
+    <rect x="26" y="84" width="76" height="6" fill="#0B1020"/>
+  </g>
+  <polygon points="64,44 82,54 82,74 64,84 46,74 46,54" fill="#05070B" fill-opacity="0.86" stroke="#F4EFE6" stroke-width="2" stroke-linejoin="round"/>
+  <polyline points="46,54 64,64 82,54" fill="none" stroke="#F4EFE6" stroke-opacity="0.7" stroke-width="1.5"/>
+  <line x1="64" y1="64" x2="64" y2="84" stroke="#F4EFE6" stroke-opacity="0.7" stroke-width="1.5"/>
+  <circle cx="64" cy="64" r="4.2" fill="#E5A93C"/>
+  <g clip-path="url(#fr)">
+    <ellipse cx="64" cy="64" rx="52" ry="17" transform="rotate(-20 64 64)" fill="none" stroke="#F4EFE6" stroke-width="3.2"/>
+  </g>
+</svg>

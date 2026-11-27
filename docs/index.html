@@ -10,7 +10,7 @@
 <meta property="og:type" content="website" />
 <meta property="og:image" content="https://jupiterisland.github.io/memoryos/assets/jupiter_os_social_card.svg" />
 <meta name="twitter:card" content="summary_large_image" />
-<link rel="icon" type="image/svg+xml" href="./assets/jupiter_os_mark.svg" />
+<link rel="icon" type="image/svg+xml" href="./assets/jupiter_lofi_mark.svg" />
 <style>
   :root {
     --bg: #05070B;
@@ -118,6 +118,23 @@
     background: #05070c; border: 1px solid var(--border); border-radius: 12px; padding: 16px;
     overflow-x: auto; font-size: 12.5px; color: #cbd5e1; margin-top: 16px;
   }
+  .cockpit-grid { display: flex; flex-direction: column; gap: 28px; margin: 34px 0; }
+  .cockpit-card {
+    border: 1px solid var(--border); border-radius: 16px; background: var(--surface);
+    padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+  }
+  .cockpit-card-head {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+    flex-wrap: wrap; margin-bottom: 14px;
+  }
+  .cockpit-shot {
+    width: 100%; height: auto; display: block; border-radius: 10px;
+    border: 1px solid var(--border); background: #05070B;
+  }
+  .lofi-badge {
+    width: 96px; height: 96px; border-radius: 20px; display: block; margin: 0 auto 18px;
+    border: 1px solid var(--border-accent); box-shadow: 0 14px 36px rgba(0,0,0,0.65);
+  }
   .foot { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--border); color: var(--muted); font-size: 13px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 </style>
 </head>
@@ -125,20 +142,22 @@
 <div class="wrap">
   <header class="nav">
     <div class="brand">
-      <img src="./assets/jupiter_os_mark.svg" alt="Jupiter Operating Centre Mark" width="28" height="28" style="border-radius:6px;" />
+      <img src="./assets/jupiter_lofi_mark.svg" alt="Jupiter Operating Centre Lo-Fi Mark" width="30" height="30" style="border-radius:7px;" />
       <span>Jupiter Operating Centre</span>
       <span class="pill">v2.3.0 · Glass Box Platform</span>
     </div>
     <div style="display:flex; gap:18px; font-size:13.5px;">
-      <a href="#architecture">Architecture</a>
-      <a href="#pillars">Three Pillars</a>
+      <a href="#cockpit">The Cockpit</a>
+      <a href="#architecture">How It Works</a>
+      <a href="#pillars">Capabilities</a>
+      <a href="#glassbox">Receipts</a>
       <a href="#discussion">Open Forum</a>
-      <a href="#glassbox">Glass Box</a>
       <a href="https://github.com/JupiterIsland/memoryos">GitHub</a>
     </div>
   </header>
 
   <section class="hero">
+    <img class="lofi-badge" src="./assets/jupiter_lofi_logo.svg" alt="Jupiter Operating Centre Lo-Fi Analog Emblem" />
     <span class="pill">BUILT FOR PEOPLE WHO NEED MORE THAN AN ANSWER · v2.3.0</span>
     <h1><span>See What Happens</span> Behind the Answer.</h1>
     <p>
@@ -156,8 +175,8 @@
     </div>
     <div class="cta-row">
       <a class="btn btn-primary" href="https://github.com/JupiterIsland/memoryos">Explore on GitHub</a>
-      <a class="btn" href="#discussion">Join the Zero-Slop Forum</a>
-      <a class="btn" href="#architecture">View Architecture</a>
+      <a class="btn" href="#cockpit">See the Live Cockpit</a>
+      <a class="btn" href="#architecture">How It Works</a>
     </div>
   </section>
 
@@ -182,14 +201,49 @@
     </div>
   </section>
 
+  <section id="cockpit" class="cockpit-grid">
+    <div class="cockpit-card">
+      <div class="cockpit-card-head">
+        <div>
+          <div class="arch-title">1 · Mission Control — <em>Readiness Before Execution</em></div>
+          <div style="color:var(--soft); font-size:14px; margin-top:4px;">Command Deck, transparent 0–100 Health Score formula, Compute/Memory/Model/Provider Capacity, and live GPU/VRAM sparklines.</div>
+        </div>
+        <span class="pill">LIVE CAPTURE · v2.3.0</span>
+      </div>
+      <img class="cockpit-shot" src="./screenshots/mission_control_v230.png" alt="Jupiter Operating Centre — Mission Control live telemetry and capacity view" loading="lazy" />
+    </div>
+
+    <div class="cockpit-card">
+      <div class="cockpit-card-head">
+        <div>
+          <div class="arch-title">2 · Activity Log &amp; Flight Recorder — <em>Every Decision Replayable</em></div>
+          <div style="color:var(--soft); font-size:14px; margin-top:4px;">Full 7-stage Route Graph, Why Selected, Confidence %, Alternatives Considered &amp; Rejected, 4-Question OS bar, and cryptographic proof.</div>
+        </div>
+        <span class="pill">7-STAGE ROUTE GRAPH</span>
+      </div>
+      <img class="cockpit-shot" src="./screenshots/flight_recorder_v230.png" alt="Jupiter Operating Centre — Expanded Flight Recorder with 7-stage Route Graph and Decision Transparency" loading="lazy" />
+    </div>
+
+    <div class="cockpit-card">
+      <div class="cockpit-card-head">
+        <div>
+          <div class="arch-title">3 · Wayback Time Machine — <em>Rescue, Preserve &amp; Share</em></div>
+          <div style="color:var(--soft); font-size:14px; margin-top:4px;">Scan Internet Archive CDX snapshots, preserve original headings verbatim, index with Mistral, and export SHA-256 verified shareable bundles.</div>
+        </div>
+        <span class="pill">PRESERVATION MODE</span>
+      </div>
+      <img class="cockpit-shot" src="./screenshots/wayback_v230.png" alt="Jupiter Operating Centre — Wayback Time Machine module" loading="lazy" />
+    </div>
+  </section>
+
   <section id="architecture" class="arch-frame">
     <div class="arch-head">
-      <div class="arch-title">Sovereign AI Operating Layer, <em>on your own silicon</em></div>
-      <div class="arch-sub">session · brain · hands</div>
+      <div class="arch-title">How Jupiter Works: <em>Connect · Route · Verify</em></div>
+      <div class="arch-sub">connect · route · verify</div>
     </div>
 
     <div class="layer">
-      <div class="layer-tag"><span>1 · CLIENTS &amp; MESH</span><span>OpenAI /v1 · Anthropic /v1/messages · MCP stdio · Web UI</span></div>
+      <div class="layer-tag"><span>1 · CONNECT</span><span>Plug into the editors, browsers &amp; SDKs you already use</span></div>
       <div class="row-4">
         <div class="node">
           <div class="node-k">SDK Gateway</div>
@@ -214,8 +268,8 @@
       </div>
     </div>
 
-    <div class="layer" style="border-color:rgba(56,189,248,0.28);">
-      <div class="layer-tag"><span>2 · JUPITER RUNTIME</span><span>Session + Routing + Verification</span></div>
+    <div class="layer" style="border-color:rgba(248,250,252,0.28);">
+      <div class="layer-tag"><span>2 · ROUTE</span><span>Pick the right model, keep session history, enforce spend caps</span></div>
       <div class="row-3">
         <div class="node violet">
           <div class="node-k">SESSION · SQLite WAL</div>
@@ -251,7 +305,7 @@
     </div>
 
     <div class="layer" style="margin-bottom:0;">
-      <div class="layer-tag"><span>3 · YOUR INFRASTRUCTURE</span><span>5-Tier Sovereign Edge Fabric</span></div>
+      <div class="layer-tag"><span>3 · VERIFY &amp; RUN</span><span>Run on local hardware or swappable cloud — zero vendor lock-in</span></div>
       <div class="row-4">
         <div class="node">
           <div class="node-k">Tier 0–1 · CPU &amp; Sidecar</div>
@@ -279,17 +333,17 @@
 
   <section id="pillars" class="pillars">
     <div class="card">
-      <h3>Jupiter Glass Box</h3>
-      <div class="pitch">"AI you can inspect."</div>
+      <h3>Glass Box — AI You Can Inspect</h3>
+      <div class="pitch">See every decision the system makes.</div>
       <ul>
         <li>Full route visibility: classify → generate → review → consensus</li>
         <li>Shows models used, latency, confidence &amp; disagreements</li>
-        <li>Hash-chained ops ledger and saved sent-file audit trail</li>
+        <li>Hash-chained activity log and saved sent-file audit trail</li>
       </ul>
     </div>
     <div class="card">
-      <h3>Jupiter Cost Engine</h3>
-      <div class="pitch">"Stop using a £1 model for a 1p problem."</div>
+      <h3>Cost Engine — Smart Routing</h3>
+      <div class="pitch">Stop using a £1 model for a 1p problem.</div>
       <ul>
         <li>0.3 ms CPU router sends easy tasks to small/free models</li>
         <li>SQLite prompt cache + cooldown failover prevent duplicate spend</li>
@@ -297,33 +351,13 @@
       </ul>
     </div>
     <div class="card">
-      <h3>Jupiter Mesh</h3>
-      <div class="pitch">"One AI layer. Every tool."</div>
+      <h3>Universal Connector — Every Tool</h3>
+      <div class="pitch">One AI layer. Every editor and workflow.</div>
       <ul>
-        <li>MCP stdio server for Cursor, VS Code, Claude Desktop &amp; Antigravity</li>
+        <li>MCP &amp; ACP stdio servers for Zed, JetBrains, Cursor &amp; VS Code</li>
         <li>OpenAI- and Anthropic-compatible local gateway on port 7860</li>
         <li>Swap models or providers anytime without rewriting workflows</li>
       </ul>
-    </div>
-  </section>
-
-  <section id="discussion" class="arch-frame" style="margin-top:34px;">
-    <div class="arch-head">
-      <div class="arch-title">The Open Thread: <em>"It's Not About the AI — What Is It Making Easy?"</em></div>
-      <div class="arch-sub">Chronological · Zero Bot Slop · Show Your Receipt</div>
-    </div>
-    <p style="margin:0 0 14px; color:var(--soft); font-size:14.5px;">
-      Algorithmic social feeds turned into multi-account graveyards and trillion-dollar hype wars.
-      We run discussions the old-school forum way: real humans, chronological threads, plain English, and verifiable Glass Box receipts instead of marketing claims.
-      <strong>Steal the slogan below</strong> — drop it into any forum, Discord, Substack, or repo discussion to start a real conversation.
-    </p>
-    <pre id="stealable-thread" style="margin-top:10px; white-space:pre-wrap;">Thread: It's not about the AI — what is it actually making easy for you right now?
-
-Every feed is full of corporate hype or bot arguments. Computer chess was search trees in the '80s, and today's models are just tools too.
-Skip the buzzwords: what is one tedious, real-world job it genuinely made easier for you this week — and what does it still mess up?</pre>
-    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;">
-      <button type="button" class="btn btn-primary" id="copy-thread-btn" onclick="navigator.clipboard.writeText(document.getElementById('stealable-thread').innerText).then(function(){var b=document.getElementById('copy-thread-btn');b.textContent='Copied — Post It Anywhere';setTimeout(function(){b.textContent='Copy Thread-Starter (Free to Steal)';},2200);})">Copy Thread-Starter (Free to Steal)</button>
-      <a class="btn" href="https://github.com/JupiterIsland/memoryos/discussions">Open Chronological Discussions on GitHub</a>
     </div>
   </section>
 
@@ -338,6 +372,26 @@ Skip the buzzwords: what is one tedious, real-world job it genuinely made easier
   "local_vram_mb": 0.0,
   "cost_usd": 0.00
 }</pre>
+  </section>
+
+  <section id="discussion" class="arch-frame" style="margin-top:34px;">
+    <div class="arch-head">
+      <div class="arch-title">Community Open Thread: <em>"It's Not About the AI — What Is It Making Easy?"</em></div>
+      <div class="arch-sub">Chronological · Zero Bot Slop · Show Your Receipt</div>
+    </div>
+    <p style="margin:0 0 14px; color:var(--soft); font-size:14.5px;">
+      Algorithmic social feeds turned into multi-account graveyards and trillion-dollar hype wars.
+      We run discussions the old-school forum way: real humans, chronological threads, plain English, and verifiable receipts instead of marketing claims.
+      <strong>Steal the slogan below</strong> — drop it into any forum, Discord, Substack, or repo discussion to start a real conversation.
+    </p>
+    <pre id="stealable-thread" style="margin-top:10px; white-space:pre-wrap;">Thread: It's not about the AI — what is it actually making easy for you right now?
+
+Every feed is full of corporate hype or bot arguments. Computer chess was search trees in the '80s, and today's models are just tools too.
+Skip the buzzwords: what is one tedious, real-world job it genuinely made easier for you this week — and what does it still mess up?</pre>
+    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;">
+      <button type="button" class="btn btn-primary" id="copy-thread-btn" onclick="navigator.clipboard.writeText(document.getElementById('stealable-thread').innerText).then(function(){var b=document.getElementById('copy-thread-btn');b.textContent='Copied — Post It Anywhere';setTimeout(function(){b.textContent='Copy Thread-Starter (Free to Steal)';},2200);})">Copy Thread-Starter (Free to Steal)</button>
+      <a class="btn" href="https://github.com/JupiterIsland/memoryos/discussions">Open Chronological Discussions on GitHub</a>
+    </div>
   </section>
 
   <footer class="foot">

@@ -2799,7 +2799,7 @@ STUDIO_HTML = r"""<!DOCTYPE html>
             <button class="btn-mini" onclick="loadLiveTelemetry(true)">Sample Now</button>
           </div>
         </div>
-        <div class="cc-kpi-strip" style="margin-bottom:10px;" id="cc-capacity-strip">
+        <div class="cc-kpi-strip" style="margin-bottom:10px; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));" id="cc-capacity-strip">
           <div class="cc-kpi-cell">
             <span class="cc-kpi-k">Compute Capacity</span>
             <span class="cc-kpi-v" id="cap-compute" style="font-size:14px;">READY</span>
@@ -5805,10 +5805,10 @@ function renderOperationsLedger() {
             <div class="route-graph" id="ledger-route-${idx}" aria-label="Execution Route Graph">
               ${renderLedgerRouteGraphHtml(r)}
             </div>
-            <div id="ledger-decision-${idx}">
+            <div id="ledger-decision-${idx}" style="grid-column: 1 / -1;">
               ${renderLedgerDecisionHtml(r)}
             </div>
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:8px; margin-top:8px; padding-top:8px; border-top:1px solid var(--border-soft);">
+            <div style="grid-column: 1 / -1; display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:8px; margin-top:8px; padding-top:8px; border-top:1px solid var(--border-soft);">
               <div><span class="cc-kpi-k">What Happened</span><div style="color:var(--text); margin-top:2px;">${escapeHtml(st)} via ${escapeHtml(targetLabel)}</div></div>
               <div><span class="cc-kpi-k">Why It Happened</span><div style="color:var(--text-soft); margin-top:2px;">${escapeHtml(intentLabel)} (${escapeHtml(String(dt.confidence_pct || 0))}% conf)</div></div>
               <div><span class="cc-kpi-k">Resources Used</span><div style="color:var(--text-soft); margin-top:2px;">Guard: ${escapeHtml(guardLabel)} · ${escapeHtml(latTxt)} · $0.00</div></div>

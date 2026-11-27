@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Jupiter Operating Centre — Lo-Fi Analog Emblem">
+  <defs>
+    <!-- Lo-fi CRT horizontal scanlines -->
+    <pattern id="scanlines" width="4" height="6" patternUnits="userSpaceOnUse">
+      <rect width="4" height="2" fill="#000000" fill-opacity="0.22"/>
+    </pattern>
+    <!-- Vintage print halftone dot grain -->
+    <pattern id="halftone" width="8" height="8" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="4" r="1.25" fill="#05070B" fill-opacity="0.34"/>
+    </pattern>
+    <!-- Subtle warm phosphor radial vignette -->
+    <radialGradient id="vignette" cx="50%" cy="46%" r="58%">
+      <stop offset="0%" stop-color="#151B28"/>
+      <stop offset="68%" stop-color="#090C14"/>
+      <stop offset="100%" stop-color="#05070B"/>
+    </radialGradient>
+    <!-- Warm analog cream planet gradient -->
+    <linearGradient id="cream" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F7F2E8"/>
+      <stop offset="55%" stop-color="#E5DDD0"/>
+      <stop offset="100%" stop-color="#BFB5A4"/>
+    </linearGradient>
+    <!-- Amber tape-deck LED glow -->
+    <radialGradient id="amberGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#F5C056" stop-opacity="1"/>
+      <stop offset="45%" stop-color="#E5A93C" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#E5A93C" stop-opacity="0"/>
+    </radialGradient>
+    <!-- Clip path for striped lo-fi planet disk -->
+    <clipPath id="planetClip">
+      <circle cx="256" cy="232" r="108"/>
+    </clipPath>
+    <!-- Clip path for back vs front orbital ring -->
+    <clipPath id="frontRingClip">
+      <rect x="0" y="232" width="512" height="280"/>
+    </clipPath>
+    <clipPath id="backRingClip">
+      <rect x="0" y="0" width="512" height="232"/>
+    </clipPath>
+  </defs>
+
+  <!-- Tactile studio hardware housing -->
+  <rect x="12" y="12" width="488" height="488" rx="68" fill="url(#vignette)"/>
+  <rect x="12" y="12" width="488" height="488" rx="68" fill="none" stroke="#F4EFE6" stroke-opacity="0.22" stroke-width="2.5"/>
+  <rect x="26" y="26" width="460" height="460" rx="56" fill="none" stroke="#94A3B8" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 6"/>
+
+  <!-- Subtle oscilloscope / Apollo fiducial corner marks -->
+  <g stroke="#94A3B8" stroke-opacity="0.48" stroke-width="1.5">
+    <line x1="62" y1="68" x2="78" y2="68"/><line x1="70" y1="60" x2="70" y2="76"/>
+    <line x1="434" y1="68" x2="450" y2="68"/><line x1="442" y1="60" x2="442" y2="76"/>
+    <line x1="62" y1="444" x2="78" y2="444"/><line x1="70" y1="436" x2="70" y2="452"/>
+    <line x1="434" y1="444" x2="450" y2="444"/><line x1="442" y1="436" x2="442" y2="452"/>
+  </g>
+
+  <!-- Subtle lo-fi cassette / oscilloscope reference horizon -->
+  <line x1="60" y1="232" x2="452" y2="232" stroke="#F4EFE6" stroke-opacity="0.08" stroke-width="1"/>
+  <line x1="256" y1="74" x2="256" y2="386" stroke="#F4EFE6" stroke-opacity="0.06" stroke-width="1"/>
+
+  <!-- Back half of tilted orbital ring -->
+  <g clip-path="url(#backRingClip)">
+    <ellipse cx="256" cy="232" rx="184" ry="56" transform="rotate(-19 256 232)" fill="none" stroke="#94A3B8" stroke-opacity="0.55" stroke-width="5"/>
+    <ellipse cx="256" cy="232" rx="164" ry="48" transform="rotate(-19 256 232)" fill="none" stroke="#F4EFE6" stroke-opacity="0.22" stroke-width="1.5" stroke-dasharray="6 5"/>
+  </g>
+
+  <!-- Lo-Fi Analog Jupiter Sphere (retro horizontal band cutouts + halftone texture) -->
+  <g clip-path="url(#planetClip)">
+    <circle cx="256" cy="232" r="108" fill="url(#cream)"/>
+    <circle cx="256" cy="232" r="108" fill="url(#halftone)"/>
+    <!-- Retro tape/Atari horizon bands -->
+    <rect x="140" y="170" width="232" height="10" fill="#0B1020" fill-opacity="0.88"/>
+    <rect x="140" y="196" width="232" height="6" fill="#0B1020" fill-opacity="0.72"/>
+    <rect x="140" y="256" width="232" height="9" fill="#0B1020" fill-opacity="0.85"/>
+    <rect x="140" y="280" width="232" height="14" fill="#0B1020" fill-opacity="0.92"/>
+    <rect x="140" y="306" width="232" height="18" fill="#0B1020" fill-opacity="0.95"/>
+    <!-- Subtle shadow crescent on lower right -->
+    <circle cx="298" cy="264" r="112" fill="#05070B" fill-opacity="0.34"/>
+  </g>
+  <circle cx="256" cy="232" r="108" fill="none" stroke="#F4EFE6" stroke-opacity="0.78" stroke-width="2.5"/>
+
+  <!-- Isometric Glass-Box Prism Window in center of planet -->
+  <g transform="translate(256 232)">
+    <polygon points="0,-54 48,-27 48,27 0,54 -48,27 -48,-27" fill="#05070B" fill-opacity="0.82" stroke="#F4EFE6" stroke-width="3" stroke-linejoin="round"/>
+    <polyline points="-48,-27 0,0 48,-27" fill="none" stroke="#F4EFE6" stroke-opacity="0.72" stroke-width="2"/>
+    <line x1="0" y1="0" x2="0" y2="54" stroke="#F4EFE6" stroke-opacity="0.72" stroke-width="2"/>
+    <!-- Warm amber analog tape-deck LED at the routing core -->
+    <circle cx="0" cy="0" r="22" fill="url(#amberGlow)"/>
+    <circle cx="0" cy="0" r="6.5" fill="#F5C056"/>
+    <circle cx="-1.5" cy="-1.5" r="2" fill="#FFF8E7"/>
+  </g>
+
+  <!-- Front half of tilted orbital ring + satellite node -->
+  <g clip-path="url(#frontRingClip)">
+    <ellipse cx="256" cy="232" rx="184" ry="56" transform="rotate(-19 256 232)" fill="none" stroke="#F4EFE6" stroke-opacity="0.92" stroke-width="5.5"/>
+    <ellipse cx="256" cy="232" rx="164" ry="48" transform="rotate(-19 256 232)" fill="none" stroke="#E5A93C" stroke-opacity="0.55" stroke-width="1.5"/>
+  </g>
+  <!-- Orbiting signal node -->
+  <circle cx="420" cy="178" r="12" fill="url(#amberGlow)"/>
+  <circle cx="420" cy="178" r="5" fill="#F4EFE6"/>
+
+  <!-- Tactile lo-fi monospace wordmark & tape spec line -->
+  <text x="256" y="406" text-anchor="middle" fill="#F4EFE6" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="30" font-weight="700" letter-spacing="12">JUPITER</text>
+  <text x="256" y="434" text-anchor="middle" fill="#94A3B8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="600" letter-spacing="4.2">OPERATING CENTRE · HI-FI GLASS BOX</text>
+
+  <!-- Subtle CRT scanlines across the whole badge -->
+  <rect x="12" y="12" width="488" height="488" rx="68" fill="url(#scanlines)"/>
+</svg>
