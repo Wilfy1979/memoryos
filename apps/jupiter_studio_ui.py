@@ -2748,7 +2748,7 @@ STUDIO_HTML = r"""<!DOCTYPE html>
         <div class="cc-card-head">
           <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
             <span class="cc-title" style="font-size:13px; color:var(--text);">JUPITER OPERATING CENTRE · The Operating Environment for Intelligence</span>
-            <span class="branch-pill">OBSERVE · OPERATE · VERIFY · REPLAY · AUTOMATE</span>
+            <span class="branch-pill">OBSERVE · OPERATE · VERIFY</span>
             <span class="branch-pill" id="cc-health-badge">Probing...</span>
             <span class="branch-pill" id="cc-ledger-badge">Ledger Unverified</span>
           </div>
@@ -2761,6 +2761,7 @@ STUDIO_HTML = r"""<!DOCTYPE html>
           <div class="cc-kpi-cell">
             <span class="cc-kpi-k">System Health</span>
             <span class="cc-kpi-v" id="cc-kpi-health">--</span>
+            <span id="cc-kpi-health-breakdown" style="font-family:var(--font-mono); font-size:10px; color:var(--muted); margin-top:2px;">Ledger -- · Plane -- · Prov -- · Brk --</span>
           </div>
           <div class="cc-kpi-cell">
             <span class="cc-kpi-k">Operations Logged</span>
@@ -5068,12 +5069,15 @@ async function loadControlCentre() {
       const openBreakers = (Array.isArray(h.breakers) ? h.breakers : []).filter((b) => String(b.state || "").toUpperCase() === "OPEN").length;
       const provOnline = Array.isArray(h.subsystems?.providers?.online) ? h.subsystems.providers.online.length : 0;
       let healthScore = 0;
-      if (led.valid) healthScore += 30;
-      if (String(h.status || "").toLowerCase() === "healthy") healthScore += 25;
-      healthScore += provOnline > 0 ? 25 : 10;
-      healthScore += Math.max(0, 20 - openBreakers * 5);
+      const ptsLedger = led.valid ? 30 : 0;
+      const ptsPlane = String(h.status || "").toLowerCase() === "healthy" ? 25 : 0;
+      const ptsProv = provOnline > 0 ? 25 : 10;
+      const ptsBrk = Math.max(0, 20 - openBreakers * 5);
+      healthScore = ptsLedger + ptsPlane + ptsProv + ptsBrk;
       const band = healthScore >= 85 ? "GREEN" : (healthScore >= 60 ? "AMBER" : "RED");
       if (kpiH) kpiH.textContent = `${healthScore} / 100 · ${band}`;
+      const kpiHb = document.getElementById("cc-kpi-health-breakdown");
+      if (kpiHb) kpiHb.textContent = `Ledger ${ptsLedger}/30 · Plane ${ptsPlane}/25 · Prov ${ptsProv}/25 · Brk ${ptsBrk}/20`;
       const capProv = document.getElementById("cap-provider");
       if (capProv) capProv.textContent = provOnline > 0 ? `${provOnline} ONLINE · GREEN` : "LOCAL ONLY · AMBER";
       const capMod = document.getElementById("cap-model");
