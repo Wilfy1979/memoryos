@@ -2662,12 +2662,12 @@ STUDIO_HTML = r"""<!DOCTYPE html>
 
       <div class="topbar-right">
         <div class="theme-switch" role="group" aria-label="Console Stage">
-          <button class="theme-btn active" id="stage-btn-ops" onclick="switchStageView('ops')">Operations</button>
+          <button class="theme-btn active" id="stage-btn-cc" onclick="switchStageView('control')">Mission Control</button>
+          <button class="theme-btn" id="stage-btn-ops" onclick="switchStageView('ops')">Chat</button>
           <button class="theme-btn" id="stage-btn-vault" onclick="switchStageView('vault')">Carbon Vault</button>
           <button class="theme-btn" id="stage-btn-wayback" onclick="switchStageView('wayback')">Wayback</button>
           <button class="theme-btn" id="stage-btn-video" onclick="switchStageView('video')">Cloud Video</button>
           <button class="theme-btn" id="stage-btn-hf" onclick="switchStageView('hf')" style="display:none;">HF Models</button>
-          <button class="theme-btn" id="stage-btn-cc" onclick="switchStageView('control')">Control Centre</button>
         </div>
         <div class="settings-wrap">
           <button class="btn-clear" id="btn-settings-menu" onclick="toggleSettingsMenu()" aria-expanded="false" aria-controls="settings-popover">Settings</button>
@@ -2728,6 +2728,21 @@ STUDIO_HTML = r"""<!DOCTYPE html>
     </div>
 
     <section class="cc-wrap" id="control-centre-stage">
+      <!-- TIER 0: Command Deck ("Operate AI, not Ask AI") -->
+      <div class="cc-card" id="cc-command-deck" style="padding:10px 14px; background:var(--bg-rail); border-color:var(--border-accent);">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+          <span class="cc-title" style="font-size:11px; letter-spacing:0.12em;">COMMAND DECK · OPERATE AI</span>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn-mini" onclick="document.getElementById('ops-live-objective')?.focus()">/route</button>
+            <button class="btn-mini" onclick="loadControlCentre()">/audit</button>
+            <button class="btn-mini" onclick="verifyControlLedger()">/verify</button>
+            <button class="btn-mini" onclick="switchStageView('vault')">/capsule</button>
+            <button class="btn-mini" onclick="switchStageView('wayback')">/wayback</button>
+            <button class="btn-mini" onclick="switchStageView('ops')">/chat</button>
+          </div>
+        </div>
+      </div>
+
       <!-- TIER 1: Hero Health, Active Engine, Spend & Latency Strip -->
       <div class="cc-card" style="background:var(--bg-rail); border-color:var(--border-strong);">
         <div class="cc-card-head">
@@ -2785,7 +2800,7 @@ STUDIO_HTML = r"""<!DOCTYPE html>
         <div class="telem-gauges">
           <div class="telem-panel" id="telem-vram-gauge">
             <div class="telem-panel-head">
-              <span class="cc-kpi-k">GPU VRAM Allocation</span>
+              <span class="cc-kpi-k">GPU VRAM Allocation <span class="branch-pill" id="telem-vram-status" style="margin-left:4px;">GREEN</span></span>
               <span class="telem-big-val" id="telem-vram-pct">0%</span>
             </div>
             <div class="telem-gauge-track"><div class="telem-gauge-fill" id="telem-vram-bar"></div></div>
@@ -2793,7 +2808,7 @@ STUDIO_HTML = r"""<!DOCTYPE html>
           </div>
           <div class="telem-panel" id="telem-load-gauge">
             <div class="telem-panel-head">
-              <span class="cc-kpi-k">GPU Compute Load &amp; Thermals</span>
+              <span class="cc-kpi-k">GPU Compute Load &amp; Thermals <span class="branch-pill" id="telem-load-status" style="margin-left:4px;">GREEN</span></span>
               <span class="telem-big-val" id="telem-load-pct">0%</span>
             </div>
             <div class="telem-gauge-track"><div class="telem-gauge-fill" id="telem-load-bar"></div></div>
@@ -5031,7 +5046,15 @@ async function loadControlCentre() {
       const led = h.subsystems?.ledger || {};
       if (lb) lb.textContent = `${led.valid ? "LEDGER VALID" : "LEDGER ALERT"} · ${Number(led.event_count || 0)} events`;
       const kpiH = document.getElementById("cc-kpi-health");
-      if (kpiH) kpiH.textContent = String(h.status || "HEALTHY").toUpperCase();
+      const openBreakers = (Array.isArray(h.breakers) ? h.breakers : []).filter((b) => String(b.state || "").toUpperCase() === "OPEN").length;
+      const provOnline = Array.isArray(h.subsystems?.providers?.online) ? h.subsystems.providers.online.length : 0;
+      let healthScore = 0;
+      if (led.valid) healthScore += 30;
+      if (String(h.status || "").toLowerCase() === "healthy") healthScore += 25;
+      healthScore += provOnline > 0 ? 25 : 10;
+      healthScore += Math.max(0, 20 - openBreakers * 5);
+      const band = healthScore >= 85 ? "GREEN" : (healthScore >= 60 ? "AMBER" : "RED");
+      if (kpiH) kpiH.textContent = `${healthScore} / 100 · ${band}`;
       const kpiM = document.getElementById("cc-kpi-model");
       const selEl = document.getElementById("target-selector");
       if (kpiM && selEl) kpiM.textContent = selEl.value || "auto:d3";
@@ -5296,7 +5319,13 @@ async function loadLiveTelemetry(force = false) {
     const vramPctEl = document.getElementById("telem-vram-pct");
     const vramBarEl = document.getElementById("telem-vram-bar");
     const vramSubEl = document.getElementById("telem-vram-sub");
+    const vramStEl = document.getElementById("telem-vram-status");
     if (vramPctEl) vramPctEl.textContent = `${vramPct.toFixed(1)}%`;
+    if (vramStEl) {
+      const vb = vramPct >= 88 ? "RED" : (vramPct >= 70 ? "AMBER" : "GREEN");
+      vramStEl.textContent = vb;
+      vramStEl.style.color = vb === "RED" ? "#f87171" : (vb === "AMBER" ? "#fbbf24" : "#34d399");
+    }
     if (vramBarEl) {
       vramBarEl.style.width = `${Math.max(0, Math.min(100, vramPct))}%`;
       vramBarEl.classList.toggle("warn", vramPct >= 82);
@@ -5309,7 +5338,13 @@ async function loadLiveTelemetry(force = false) {
     const loadPctEl = document.getElementById("telem-load-pct");
     const loadBarEl = document.getElementById("telem-load-bar");
     const loadSubEl = document.getElementById("telem-load-sub");
+    const loadStEl = document.getElementById("telem-load-status");
     if (loadPctEl) loadPctEl.textContent = `${loadPct.toFixed(1)}%`;
+    if (loadStEl) {
+      const lb = (loadPct >= 88 || (cur.temperature_c != null && Number(cur.temperature_c) >= 82)) ? "RED" : (loadPct >= 70 ? "AMBER" : "GREEN");
+      loadStEl.textContent = lb;
+      loadStEl.style.color = lb === "RED" ? "#f87171" : (lb === "AMBER" ? "#fbbf24" : "#34d399");
+    }
     if (loadBarEl) {
       loadBarEl.style.width = `${Math.max(0, Math.min(100, loadPct))}%`;
       loadBarEl.classList.toggle("warn", loadPct >= 85 || (cur.temperature_c != null && Number(cur.temperature_c) >= 78));
@@ -8569,10 +8604,11 @@ window.addEventListener("DOMContentLoaded", () => {
   loadRecoveryBanner();
   renderConnectorSnippet("cursor");
   updateSpeculativeRadar();
-  if (window.location.hash === "#control") switchStageView("control");
+  if (window.location.hash === "#ops" || window.location.hash === "#chat") switchStageView("ops");
   else if (window.location.hash === "#vault") switchStageView("vault");
   else if (window.location.hash === "#wayback") switchStageView("wayback");
   else if (window.location.hash === "#video") switchStageView("video");
+  else switchStageView("control");
   setInterval(loadStatus, 15000);
 });
 </script>
