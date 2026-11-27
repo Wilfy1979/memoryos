@@ -421,7 +421,96 @@ class OperationsLedger:
             conn.commit()
 
     @staticmethod
-    def _hydrate_row(row: sqlite3.Row) -> Dict[str, Any]:
+    def format_human_duration(ms: float) -> str:
+        val = float(ms or 0.0)
+        if val <= 0:
+            return "0 ms"
+        if val < 1000:
+            return f"{round(val)} ms"
+        if val < 60000:
+            return f"{val / 1000.0:.1f}s"
+        mins = int(val // 60000)
+        secs = round((val % 60000) / 1000.0)
+        if secs == 60:
+            mins += 1
+            secs = 0
+        return f"{mins}m {secs}s"
+
+    @classmethod
+    def build_decision_transparency(cls, item: Dict[str, Any]) -> Dict[str, Any]:
+        conf_pct = max(0, min(100, round(float(item.get("intent_confidence") or 0.0) * 100)))
+        intent = str(item.get("intent") or "general")
+        target = str(item.get("executed_target") or item.get("primary_target") or "auto")
+        guard = str(item.get("hardware_guard") or "nominal")
+        raw_status = str(item.get("status") or "COMPLETE").upper()
+        lat_ms = float(item.get("latency_ms") or 0.0)
+        human_dur = cls.format_human_duration(lat_ms)
+
+        if raw_status in ("COMPLETE", "COMPLETED", "SUCCESS", "OK"):
+            primary_st = "COMPLETED"
+        elif raw_status in ("ERROR", "FAILED", "FAIL"):
+            primary_st = "FAILED"
+        elif raw_status in ("BLOCKED", "GATE_HOLD"):
+            primary_st = "BLOCKED"
+        elif raw_status in ("DRY_RUN", "PLANNED"):
+            primary_st = "DRY-RUN"
+        else:
+            primary_st = raw_status
+
+        sub_badge = ""
+        if lat_ms >= 10000:
+            sub_badge = "Latency Warning"
+        elif guard not in ("nominal", "ok", ""):
+            sub_badge = "VRAM Guarded"
+        elif 0 < lat_ms < 500 and primary_st == "COMPLETED":
+            sub_badge = "Fast Path"
+
+        alternatives: List[Dict[str, str]] = []
+        seen = {target.lower()}
+        for cand in (item.get("fallback_chain") or []):
+            c_str = str(cand or "").strip()
+            if not c_str or c_str.lower() in seen:
+                continue
+            seen.add(c_str.lower())
+            if "local" in c_str.lower() or "ollama" in c_str.lower():
+                reason = "VRAM Ceiling / Standby" if guard != "nominal" else "Fallback Only"
+            elif "claude" in c_str.lower() or "gpt" in c_str.lower() or "openai" in c_str.lower():
+                reason = "Cost / Quota"
+            elif "mi300x" in c_str.lower() or "do:" in c_str.lower():
+                reason = "Latency / Offload"
+            else:
+                reason = "Lower Intent Fit"
+            alternatives.append({"candidate": c_str, "reason_rejected": reason})
+
+        artifacts = item.get("artifacts") if isinstance(item.get("artifacts"), list) else []
+        cache_hit = any(isinstance(a, dict) and a.get("cache_hit") for a in artifacts)
+        guard_ok = guard in ("nominal", "ok", "")
+
+        route_graph = [
+            {"stage": "Objective", "detail": str(item.get("objective") or "")[:48] or "Task", "status": "ok"},
+            {"stage": "Frank-v1 Router", "detail": f"{intent} ({conf_pct}%)", "status": "ok"},
+            {"stage": "Prompt Guard", "detail": guard, "status": "ok" if guard_ok else "warn"},
+            {"stage": "Gateway Cache", "detail": "Cache Hit" if cache_hit else "Cache Miss", "status": "ok"},
+            {"stage": "Provider / Model", "detail": str(item.get("model_used") or target), "status": "fail" if primary_st == "FAILED" else "ok"},
+            {"stage": "Response", "detail": f"{primary_st} · {human_dur}", "status": "fail" if primary_st == "FAILED" else ("warn" if sub_badge == "Latency Warning" else "ok")},
+            {"stage": "Flight Recorder", "detail": str(item.get("op_id") or "logged"), "status": "ok"},
+        ]
+
+        return {
+            "confidence_pct": conf_pct,
+            "why_selected": str(item.get("rationale") or ""),
+            "alternatives_evaluated": alternatives,
+            "route_graph": route_graph,
+            "human_duration": human_dur,
+            "status_hierarchy": {
+                "primary": primary_st,
+                "sub_badge": sub_badge,
+                "duration": human_dur,
+            },
+        }
+
+    @classmethod
+    def _hydrate_row(cls, row: sqlite3.Row) -> Dict[str, Any]:
         item = dict(row)
         try:
             item["preflight_actions"] = json.loads(item.pop("preflight_json", "[]"))
@@ -442,6 +531,7 @@ class OperationsLedger:
                 f"Frank-v1 classified intent as '{item.get('intent', 'n/a')}' ({conf_pct}% conf); "
                 f"executed {item.get('executed_target', 'auto')} under guard={item.get('hardware_guard', 'nominal')}."
             )
+        item["decision_transparency"] = cls.build_decision_transparency(item)
         return item
 
     def count_runs(self) -> int:

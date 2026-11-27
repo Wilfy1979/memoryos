@@ -242,5 +242,35 @@ class TestOperationsConsoleHTTP(unittest.TestCase):
                     srv.server_close()
 
 
+class TestDecisionTransparencyAndRouteGraph(unittest.TestCase):
+    def test_human_duration_and_decision_transparency(self) -> None:
+        self.assertEqual(OperationsLedger.format_human_duration(421000), "7m 1s")
+        self.assertEqual(OperationsLedger.format_human_duration(1840), "1.8s")
+        self.assertEqual(OperationsLedger.format_human_duration(220), "220 ms")
+
+        dt = OperationsLedger.build_decision_transparency({
+            "op_id": "op-test-dt",
+            "objective": "Summarize recovered site",
+            "intent": "fast_code",
+            "intent_confidence": 0.91,
+            "executed_target": "groq:qwen3-32b",
+            "model_used": "groq:qwen3-32b",
+            "hardware_guard": "nominal",
+            "status": "COMPLETE",
+            "latency_ms": 421000,
+            "rationale": "Fastest available endpoint below latency threshold.",
+            "fallback_chain": ["groq:qwen3-32b", "openai:gpt-4.1", "ollama:local"],
+            "artifacts": [],
+        })
+        self.assertEqual(dt["confidence_pct"], 91)
+        self.assertEqual(dt["human_duration"], "7m 1s")
+        self.assertEqual(dt["status_hierarchy"]["primary"], "COMPLETED")
+        self.assertEqual(dt["status_hierarchy"]["sub_badge"], "Latency Warning")
+        self.assertEqual(len(dt["alternatives_evaluated"]), 2)
+        self.assertEqual(len(dt["route_graph"]), 7)
+        self.assertEqual(dt["route_graph"][0]["stage"], "Objective")
+        self.assertEqual(dt["route_graph"][-1]["stage"], "Flight Recorder")
+
+
 if __name__ == "__main__":
     unittest.main()

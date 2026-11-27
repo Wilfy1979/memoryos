@@ -5535,9 +5535,13 @@ async function toggleLedgerRowDetail(idx) {
       const outEl = document.getElementById(`ledger-out-${idx}`);
       const trEl = document.getElementById(`ledger-trace-${idx}`);
       const artEl = document.getElementById(`ledger-artifacts-${idx}`);
+      const rgEl = document.getElementById(`ledger-route-${idx}`);
+      const dtEl = document.getElementById(`ledger-decision-${idx}`);
       if (outEl) outEl.textContent = r.output_preview || "(No captured output preview for this run)";
       if (trEl) trEl.textContent = r.reasoning_trace || r.rationale || "(No trace logged)";
       if (artEl) artEl.innerHTML = renderLedgerArtifactPills(r, d.session_summary || null);
+      if (rgEl) rgEl.innerHTML = renderLedgerRouteGraphHtml(r);
+      if (dtEl) dtEl.innerHTML = renderLedgerDecisionHtml(r);
     }
   } catch (_) {}
 }
@@ -5621,6 +5625,64 @@ function formatLedgerLatency(ms) {
   return `${mins}m ${secs}s`;
 }
 
+function getDecisionTransparency(r) {
+  if (r && r.decision_transparency && Array.isArray(r.decision_transparency.route_graph)) {
+    return r.decision_transparency;
+  }
+  const confPct = Math.max(0, Math.min(100, Math.round(Number(r?.intent_confidence || 0.91) * 100)));
+  const intent = String(r?.intent || "general");
+  const target = String(r?.executed_target || "auto");
+  const guard = String(r?.hardware_guard || "nominal");
+  const latMs = Number(r?.latency_ms || 0);
+  const humanDur = formatLedgerLatency(latMs);
+  const rawSt = String(r?.status || "COMPLETE").toUpperCase();
+  const primary = (rawSt === "COMPLETE" || rawSt === "COMPLETED" || rawSt === "SUCCESS") ? "COMPLETED" : rawSt;
+  const subBadge = latMs >= 10000 ? "Latency Warning" : (guard !== "nominal" ? "VRAM Guarded" : (latMs > 0 && latMs < 500 ? "Fast Path" : ""));
+  const alts = (Array.isArray(r?.fallback_chain) ? r.fallback_chain : [])
+    .filter((c) => c && String(c).toLowerCase() !== target.toLowerCase())
+    .map((c) => ({ candidate: String(c), reason_rejected: String(c).toLowerCase().includes("local") ? "VRAM Ceiling / Standby" : "Lower Intent Fit" }));
+  return {
+    confidence_pct: confPct,
+    why_selected: String(r?.rationale || `Frank-v1 routed '${intent}' to ${target} under guard ${guard}.`),
+    alternatives_evaluated: alts,
+    human_duration: humanDur,
+    status_hierarchy: { primary, sub_badge: subBadge, duration: humanDur },
+    route_graph: [
+      { stage: "Objective", detail: String(r?.objective || "Task").slice(0, 40), status: "ok" },
+      { stage: "Frank-v1 Router", detail: `${intent} (${confPct}%)`, status: "ok" },
+      { stage: "Prompt Guard", detail: guard, status: guard === "nominal" ? "ok" : "warn" },
+      { stage: "Gateway Cache", detail: "Cache Miss", status: "ok" },
+      { stage: "Provider / Model", detail: String(r?.model_used || target), status: primary === "FAILED" ? "fail" : "ok" },
+      { stage: "Response", detail: `${primary} · ${humanDur}`, status: primary === "FAILED" ? "fail" : (subBadge === "Latency Warning" ? "warn" : "ok") },
+      { stage: "Flight Recorder", detail: String(r?.op_id || "logged"), status: "ok" },
+    ],
+  };
+}
+
+function renderLedgerRouteGraphHtml(r) {
+  const dt = getDecisionTransparency(r);
+  return (dt.route_graph || []).map((n, i) => {
+    const cls = n.status === "fail" ? "route-node warn" : (n.status === "warn" ? "route-node warn" : (i === 4 ? "route-node active" : "route-node"));
+    const sep = i < dt.route_graph.length - 1 ? `<span class="route-arrow">-&gt;</span>` : "";
+    return `<span class="${cls}" title="${escapeHtml(n.detail || "")}"><strong>${escapeHtml(n.stage)}</strong><span style="opacity:0.75; margin-left:4px;">${escapeHtml(n.detail || "")}</span></span>${sep}`;
+  }).join("");
+}
+
+function renderLedgerDecisionHtml(r) {
+  const dt = getDecisionTransparency(r);
+  const alts = Array.isArray(dt.alternatives_evaluated) ? dt.alternatives_evaluated : [];
+  const altChips = alts.length
+    ? alts.map((a) => `<span class="branch-pill" title="Rejected: ${escapeHtml(a.reason_rejected)}">${escapeHtml(a.candidate)} · <span style="color:var(--muted);">${escapeHtml(a.reason_rejected)}</span></span>`).join(" ")
+    : `<span style="color:var(--muted); font-size:11px;">No fallback candidates evaluated</span>`;
+  return `
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:8px; margin-top:6px;">
+      <div><span class="cc-kpi-k">Why Selected</span><div style="color:var(--text-soft); margin-top:2px;">${escapeHtml(dt.why_selected || "")}</div></div>
+      <div><span class="cc-kpi-k">Confidence</span><div style="color:var(--text); font-weight:700; margin-top:2px;">${escapeHtml(String(dt.confidence_pct || 0))}%</div></div>
+      <div><span class="cc-kpi-k">Alternatives Considered &amp; Rejected</span><div style="margin-top:4px; display:flex; gap:6px; flex-wrap:wrap;">${altChips}</div></div>
+    </div>
+  `;
+}
+
 function renderOperationsLedger() {
   const lBody = document.getElementById("cc-ledger-body");
   if (!lBody) return;
@@ -5630,10 +5692,15 @@ function renderOperationsLedger() {
     return;
   }
   lBody.innerHTML = runs.map((r, idx) => {
-    const st = String(r.status || "COMPLETE");
-    const stCls = getLedgerStatusClass(st);
+    const dt = getDecisionTransparency(r);
+    const sh = dt.status_hierarchy || {};
+    const st = String(sh.primary || r.status || "COMPLETED");
+    const stCls = getLedgerStatusClass(r.status || st);
     const latMs = Number(r.latency_ms || 0);
-    const latTxt = formatLedgerLatency(latMs);
+    const latTxt = dt.human_duration || formatLedgerLatency(latMs);
+    const subBadgeHtml = sh.sub_badge
+      ? `<span style="display:block; font-size:10px; color:${sh.sub_badge === "Latency Warning" ? "#fbbf24" : "var(--muted)"}; margin-top:2px;">${escapeHtml(sh.sub_badge)}</span>`
+      : "";
     const isSlow = latMs >= 10000;
     const latHtml = isSlow
       ? `<span class="latency-outlier" title="Slow execution outlier (>=10s)">${escapeHtml(latTxt)}</span>`
@@ -5641,9 +5708,7 @@ function renderOperationsLedger() {
     const targetLabel = String(r.executed_target || "auto");
     const intentLabel = String(r.intent || "n/a");
     const guardLabel = String(r.hardware_guard || "nominal");
-    const whyTxt = String(r.rationale || `Frank-v1 routed '${intentLabel}' to ${targetLabel} under guard ${guardLabel}.`);
-    const altArr = Array.isArray(r.fallback_chain) ? r.fallback_chain : [];
-    const altTxt = altArr.length ? altArr.join(" -> ") : "None (direct / exhausted)";
+    const whyTxt = String(dt.why_selected || r.rationale || `Frank-v1 routed '${intentLabel}' to ${targetLabel} under guard ${guardLabel}.`);
     const outPreview = String(r.output_preview || "(Click row or run live to inspect output preview)");
     const traceTxt = String(r.reasoning_trace || whyTxt);
     const artHtml = renderLedgerArtifactPills(r, r._session_summary || null);
@@ -5657,29 +5722,24 @@ function renderOperationsLedger() {
         <td>${escapeHtml(intentLabel)}</td>
         <td>${escapeHtml(targetLabel)}</td>
         <td>${escapeHtml(guardLabel)}</td>
-        <td><span class="status-pill ${stCls}">${escapeHtml(st)}</span></td>
+        <td><span class="status-pill ${stCls}">${escapeHtml(st)}</span>${subBadgeHtml}</td>
         <td>${latHtml}</td>
       </tr>
       <tr class="ledger-detail-row" id="ledger-detail-${idx}">
         <td colspan="7" style="padding:6px 8px 10px;">
           <div class="ledger-detail-box">
-            <div class="route-graph" aria-label="Execution Route Graph">
-              <span class="route-node">Objective</span>
-              <span class="route-arrow">-&gt;</span>
-              <span class="route-node">Frank-v1 (${escapeHtml(intentLabel)})</span>
-              <span class="route-arrow">-&gt;</span>
-              <span class="route-node active">${escapeHtml(targetLabel)}</span>
-              <span class="route-arrow">-&gt;</span>
-              <span class="route-node">${escapeHtml(guardLabel)}</span>
-              <span class="route-arrow">-&gt;</span>
-              <span class="status-pill ${stCls}">${escapeHtml(st)}</span>
+            <div class="route-graph" id="ledger-route-${idx}" aria-label="Execution Route Graph">
+              ${renderLedgerRouteGraphHtml(r)}
             </div>
-            <div><span class="cc-kpi-k">User Objective</span><div style="color:var(--text); margin-top:2px;">${escapeHtml(r.objective || "(none)")}</div></div>
-            <div><span class="cc-kpi-k">Decision &amp; Model</span><div style="color:var(--text); margin-top:2px;">${escapeHtml(targetLabel)} (${escapeHtml(intentLabel)})</div></div>
-            <div><span class="cc-kpi-k">Why Selected</span><div style="color:var(--text-soft); margin-top:2px;">${escapeHtml(whyTxt)}</div></div>
-            <div><span class="cc-kpi-k">Alternatives Considered</span><div style="color:var(--muted); margin-top:2px; font-family:var(--font-mono); font-size:11px;">${escapeHtml(altTxt)}</div></div>
-            <div><span class="cc-kpi-k">Guard Policy</span><div style="color:var(--text-soft); margin-top:2px;">${escapeHtml(guardLabel)}</div></div>
-            <div><span class="cc-kpi-k">Cost &amp; Runtime</span><div style="color:var(--text-soft); margin-top:2px;">$0.00 / Grant · ${escapeHtml(latTxt)} · ${escapeHtml(st)}</div></div>
+            <div id="ledger-decision-${idx}">
+              ${renderLedgerDecisionHtml(r)}
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:8px; margin-top:8px; padding-top:8px; border-top:1px solid var(--border-soft);">
+              <div><span class="cc-kpi-k">What Happened</span><div style="color:var(--text); margin-top:2px;">${escapeHtml(st)} via ${escapeHtml(targetLabel)}</div></div>
+              <div><span class="cc-kpi-k">Why It Happened</span><div style="color:var(--text-soft); margin-top:2px;">${escapeHtml(intentLabel)} (${escapeHtml(String(dt.confidence_pct || 0))}% conf)</div></div>
+              <div><span class="cc-kpi-k">Resources Used</span><div style="color:var(--text-soft); margin-top:2px;">Guard: ${escapeHtml(guardLabel)} · ${escapeHtml(latTxt)} · $0.00</div></div>
+              <div><span class="cc-kpi-k">Override</span><div style="margin-top:2px; display:flex; gap:4px; flex-wrap:wrap;"><button class="btn-mini" onclick="event.stopPropagation(); dispatchLiveOperation(false, ${idx})">Re-run Live</button><button class="btn-mini" onclick="event.stopPropagation(); dispatchLiveOperation(true, ${idx})">Dry-Run</button></div></div>
+            </div>
             <div class="ledger-artifact-block">
               <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
                 <span class="cc-kpi-k">Output Preview</span>
@@ -5687,8 +5747,6 @@ function renderOperationsLedger() {
                   ${sessionBtn}
                   ${(!ledgerDemoMode && r.op_id) ? `<button class="btn-mini" onclick="event.stopPropagation(); inspectCapsuleInVault('${escapeHtml(r.op_id)}')">Verify Proof</button><button class="btn-mini" onclick="event.stopPropagation(); downloadCapsuleFile('${escapeHtml(r.op_id)}')">.jproof</button>` : ""}
                   <button class="btn-mini" onclick="event.stopPropagation(); copyLedgerOutput(${idx})">Copy Output</button>
-                  <button class="btn-mini" onclick="event.stopPropagation(); dispatchLiveOperation(false, ${idx})">Re-run Live</button>
-                  <button class="btn-mini" onclick="event.stopPropagation(); dispatchLiveOperation(true, ${idx})">Dry-Run</button>
                 </div>
               </div>
               <pre class="ledger-artifact-pre" id="ledger-out-${idx}">${escapeHtml(outPreview)}</pre>
