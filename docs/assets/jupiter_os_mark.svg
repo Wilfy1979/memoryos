@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Jupiter Studio Glass Box OS Mark">
+  <rect width="256" height="256" rx="44" fill="#05070B"/>
+  <rect x="10" y="10" width="236" height="236" rx="36" fill="none" stroke="#F8FAFC" stroke-opacity="0.16" stroke-width="2"/>
+  <ellipse cx="128" cy="128" rx="92" ry="34" transform="rotate(-24 128 128)" fill="none" stroke="#94A3B8" stroke-opacity="0.65" stroke-width="3.5"/>
+  <polygon points="128,48 194,86 194,170 128,208 62,170 62,86" fill="#0B1020" fill-opacity="0.88" stroke="#F8FAFC" stroke-width="4" stroke-linejoin="round"/>
+  <polyline points="62,86 128,124 194,86" fill="none" stroke="#F8FAFC" stroke-opacity="0.7" stroke-width="2.5"/>
+  <line x1="128" y1="124" x2="128" y2="208" stroke="#F8FAFC" stroke-opacity="0.7" stroke-width="2.5"/>
+  <circle cx="128" cy="124" r="9" fill="#F8FAFC"/>
+  <circle cx="204" cy="94" r="5" fill="#F8FAFC"/>
+</svg>
