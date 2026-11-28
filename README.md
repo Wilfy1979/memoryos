@@ -8,9 +8,9 @@
 >
 > *An AI Control Plane built for operators who value control over convenience — a pure-Python continual-learning router (`EWC + Replay + A-GEM`), SQLite Memory Vault, 8 GB Hardware-Fit Advisor, and `$0.00`-locked multi-cloud workstation with zero PyTorch or Docker.*
 
-[![MemoryOS CI](https://img.shields.io/github/actions/workflow/status/JupiterIsland/memoryos/ci.yml?branch=main&style=for-the-badge&label=CI%20Tests)](https://github.com/JupiterIsland/memoryos/actions/workflows/ci.yml)
-[![Windows Clean Install](https://img.shields.io/github/actions/workflow/status/JupiterIsland/memoryos/windows-clean-install.yml?branch=main&style=for-the-badge&label=Windows%20Audit)](https://github.com/JupiterIsland/memoryos/actions/workflows/windows-clean-install.yml)
-[![Release](https://img.shields.io/badge/Release-v2.2.1-ED1C24?style=for-the-badge&logo=amd&logoColor=white)](https://github.com/JupiterIsland/memoryos/releases/latest)
+[![MemoryOS CI](https://img.shields.io/github/actions/workflow/status/Wilfy1979/memoryos/ci.yml?branch=main&style=for-the-badge&label=CI%20Tests)](https://github.com/Wilfy1979/memoryos/actions/workflows/ci.yml)
+[![Windows Clean Install](https://img.shields.io/github/actions/workflow/status/Wilfy1979/memoryos/windows-clean-install.yml?branch=main&style=for-the-badge&label=Windows%20Audit)](https://github.com/Wilfy1979/memoryos/actions/workflows/windows-clean-install.yml)
+[![Release](https://img.shields.io/badge/Release-v2.2.1-ED1C24?style=for-the-badge&logo=amd&logoColor=white)](https://github.com/Wilfy1979/memoryos/releases/latest)
 [![Python 3.11+ Stdlib](https://img.shields.io/badge/Core-Pure_Python_Stdlib-38BDF8?style=for-the-badge)](verify.py)
 [![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge)](LICENSE)
 
@@ -25,7 +25,7 @@ Most multi-model AI wrappers just forward your API key. **MemoryOS // Jupiter St
 Don't trust pre-recorded claims — clone the repository and run the single-command live verification runner on your own CPU/GPU:
 
 ```bash
-git clone https://github.com/JupiterIsland/memoryos.git
+git clone https://github.com/Wilfy1979/memoryos.git
 cd memoryos
 python3 -B verify.py          # Full 21-module check, NEON 5/5, 171 CI tests & live EWC benchmarks
 python3 -B verify.py --quick  # ~3s smoke check (skips full unittest suite)
@@ -64,7 +64,7 @@ For planned work vs experimental helpers (NPU execution, static UI split, brand 
 ### Option 1 — Run From Source (Recommended, Zero Third-Party Runtime Deps)
 
 ```bash
-git clone https://github.com/JupiterIsland/memoryos.git
+git clone https://github.com/Wilfy1979/memoryos.git
 cd memoryos
 cp .env.example .env   # Optional: add API keys only for cloud providers you want to use
 python3 -B apps/jupiter_studio.py
@@ -74,7 +74,7 @@ Open **[http://127.0.0.1:7860](http://127.0.0.1:7860)**. See **[`RUN_MODELS.md`]
 
 ### Option 2 — Standalone Pre-Built Executables (`SHA256SUMS.txt` Verified)
 
-Download release archives from **[GitHub Releases](https://github.com/JupiterIsland/memoryos/releases/latest)**:
+Download release archives from **[GitHub Releases](https://github.com/Wilfy1979/memoryos/releases/latest)**:
 
 * **Windows x64:** Extract `JupiterStudio-Windows-x64.zip` -> run `JupiterStudio.exe --workspace "C:\path\to\repo"`
 * **macOS (Apple Silicon):** `tar -xzf JupiterStudio-macOS-arm64.tar.gz` -> `./JupiterStudio-macOS-arm64/JupiterStudio --workspace ~/projects/repo`
@@ -183,7 +183,7 @@ A local 6-class router running on CPU (`~0.2–0.4 ms`, zero GPU VRAM, zero exte
 *Learned:* `Frank-v1` classifies prompts into 6 intents (`fast_code`, `architecture`, `large_design`, `cheap_bg`, `vram_reclaim`, `memory_pin`) using trained hashing n-gram MLP weights updated via EWC + Replay + A-GEM. `SpeculativeOffloadModel` (`4->8->1`) learns skip/digest/offload thresholds. *Heuristic / Rule-based:* OOD confidence abstention (`< 0.55` on action intents falls back to generative routing), Vault-priority model-family matching (if pinned facts name a family), and the provider failover cascade.
 
 **How is this maintained? Can I contribute?**  
-This is a **solo open-source project** — GitHub Issues and PRs are triaged **weekly**, and questions/ideas belong in **[GitHub Discussions](https://github.com/JupiterIsland/memoryos/discussions)**. PRs with unit tests passing `python3 -B verify.py` are welcome; see **[`CONTRIBUTING.md`](CONTRIBUTING.md)**.
+This is a **solo open-source project** — GitHub Issues and PRs are triaged **weekly**, and questions/ideas belong in **[GitHub Discussions](https://github.com/Wilfy1979/memoryos/discussions)**. PRs with unit tests passing `python3 -B verify.py` are welcome; see **[`CONTRIBUTING.md`](CONTRIBUTING.md)**.
 
 ---
 

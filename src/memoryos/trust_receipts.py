@@ -950,7 +950,7 @@ def render_trust_receipt_markdown(receipt: Dict[str, Any]) -> str:
         "",
         f"*{GLASS_BOX_PRINCIPLE}*",
         "",
-        "<sub>Traceable execution receipt · Verified by Frank · [Jupiter Studio](https://jupiterisland.github.io/memoryos/)</sub>",
+        "<sub>Traceable execution receipt · Verified by Frank · [Jupiter Studio](https://wilfy1979.github.io/memoryos/)</sub>",
         "</details>",
     ]
     return "\n".join(lines)

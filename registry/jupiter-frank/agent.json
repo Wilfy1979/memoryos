@@ -3,13 +3,13 @@
   "name": "Jupiter Studio (Frank Router)",
   "version": "2.3.0",
   "description": "ACP coding agent and multi-provider router with isolated git worktree patch testing, dual-model review, and offline-verifiable execution receipts.",
-  "repository": "https://github.com/JupiterIsland/memoryos",
-  "website": "https://jupiterisland.github.io/memoryos/",
+  "repository": "https://github.com/Wilfy1979/memoryos",
+  "website": "https://wilfy1979.github.io/memoryos/",
   "authors": [
-    "Richard John Murray <https://github.com/JupiterIsland>"
+    "Richard John Murray <https://github.com/Wilfy1979>"
   ],
   "license": "MIT",
-  "license_url": "https://raw.githubusercontent.com/JupiterIsland/memoryos/main/LICENSE",
+  "license_url": "https://raw.githubusercontent.com/Wilfy1979/memoryos/main/LICENSE",
   "icon": "./icon.svg",
   "distribution": {
     "uvx": {
@@ -20,14 +20,14 @@
     },
     "binary": {
       "windows-x86_64": {
-        "archive": "https://github.com/JupiterIsland/memoryos/releases/download/v2.3.0/JupiterStudio-windows-x86_64.zip",
+        "archive": "https://github.com/Wilfy1979/memoryos/releases/download/v2.3.0/JupiterStudio-windows-x86_64.zip",
         "cmd": "./JupiterStudio.exe",
         "args": [
           "--acp"
         ]
       },
       "linux-x86_64": {
-        "archive": "https://github.com/JupiterIsland/memoryos/releases/download/v2.3.0/JupiterStudio-linux-x86_64.tar.gz",
+        "archive": "https://github.com/Wilfy1979/memoryos/releases/download/v2.3.0/JupiterStudio-linux-x86_64.tar.gz",
         "cmd": "./JupiterStudio",
         "args": [
           "--acp"
