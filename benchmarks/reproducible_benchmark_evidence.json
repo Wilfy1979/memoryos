@@ -1,0 +1,151 @@
+{
+  "schema": "jupiter.benchmark.reproducible_evidence.v1",
+  "generated_at_utc": "2026-11-28T02:31:34.775850+00:00",
+  "git_commit_sha": "295e2b12f8d497cef3f95eae4bae826badcd1da3",
+  "environment": {
+    "os": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+    "python_version": "3.14.4",
+    "cpu_model": "AMD Ryzen 7 5800H with Radeon Graphics",
+    "logical_cpus": 4
+  },
+  "frank_v1_routing_latency": {
+    "model_architecture": "128->24->6",
+    "parameter_count": 3246,
+    "iterations": 1000,
+    "cold_load_ms": 24.76,
+    "mean_us": 331.98,
+    "mean_ms": 0.332,
+    "p50_us": 326.8,
+    "p50_ms": 0.327,
+    "p95_us": 377.61,
+    "p95_ms": 0.378,
+    "p99_us": 433.55,
+    "p99_ms": 0.434,
+    "min_us": 262.21,
+    "max_us": 892.1,
+    "compute_vram_mb": 0.0
+  },
+  "intent_routing_49_benchmark": {
+    "total_prompts": 49,
+    "total_correct": 48,
+    "total_accuracy": 0.9796,
+    "in_curriculum_36": {
+      "count": 36,
+      "correct": 36,
+      "accuracy": 1.0,
+      "note": "Evaluated on the 36 training curriculum phrases shipped in TRAINING_CURRICULUM."
+    },
+    "held_out_13": {
+      "count": 13,
+      "correct": 12,
+      "accuracy": 0.9231,
+      "note": "Evaluated on 13 out-of-sample phrasing variations not in TRAINING_CURRICULUM.",
+      "cases": [
+        {
+          "prompt": "Write a python unit test for the JSONL parser function",
+          "expected": "fast_code",
+          "predicted": "fast_code",
+          "confidence": 0.7238,
+          "matched": true
+        },
+        {
+          "prompt": "Fix the typescript bug in our React diff component",
+          "expected": "fast_code",
+          "predicted": "fast_code",
+          "confidence": 0.787,
+          "matched": true
+        },
+        {
+          "prompt": "Refactor this SQL query and add a pytest test case",
+          "expected": "fast_code",
+          "predicted": "architecture",
+          "confidence": 0.2325,
+          "matched": false
+        },
+        {
+          "prompt": "Perform a security threat model and distributed architecture audit",
+          "expected": "architecture",
+          "predicted": "architecture",
+          "confidence": 0.5907,
+          "matched": true
+        },
+        {
+          "prompt": "Compare monolith vs microservices database lock contention",
+          "expected": "architecture",
+          "predicted": "architecture",
+          "confidence": 0.6079,
+          "matched": true
+        },
+        {
+          "prompt": "Synthesize this 40-page RFC specification and system design doc",
+          "expected": "large_design",
+          "predicted": "large_design",
+          "confidence": 0.3443,
+          "matched": true
+        },
+        {
+          "prompt": "Inspect the attached UI screenshot and long PRD document",
+          "expected": "large_design",
+          "predicted": "large_design",
+          "confidence": 0.7516,
+          "matched": true
+        },
+        {
+          "prompt": "Summarize this short note and generate 3 concise tags",
+          "expected": "cheap_bg",
+          "predicted": "cheap_bg",
+          "confidence": 0.6914,
+          "matched": true
+        },
+        {
+          "prompt": "Clean up markdown bullet formatting and capitalization",
+          "expected": "cheap_bg",
+          "predicted": "cheap_bg",
+          "confidence": 0.7745,
+          "matched": true
+        },
+        {
+          "prompt": "Free up locked GPU VRAM on my RTX 3070 before launching a game",
+          "expected": "vram_reclaim",
+          "predicted": "vram_reclaim",
+          "confidence": 0.7845,
+          "matched": true
+        },
+        {
+          "prompt": "Unload idle Ollama models and reclaim host RAM memory now",
+          "expected": "vram_reclaim",
+          "predicted": "vram_reclaim",
+          "confidence": 0.9017,
+          "matched": true
+        },
+        {
+          "prompt": "Pin this project rule into the persistent workspace memory vault",
+          "expected": "memory_pin",
+          "predicted": "memory_pin",
+          "confidence": 0.8368,
+          "matched": true
+        },
+        {
+          "prompt": "Remember my 8GB GPU constraint forever across sessions",
+          "expected": "memory_pin",
+          "predicted": "memory_pin",
+          "confidence": 0.7928,
+          "matched": true
+        }
+      ]
+    },
+    "continual_learning_ewc_agem": {
+      "curriculum_retention_after_ewc_agem": 0.9444,
+      "curriculum_retention_after_naive_sgd": 0.25,
+      "agem_gradient_projections": 45
+    }
+  },
+  "trust_receipt_verification_benchmark": {
+    "iterations": 200,
+    "all_valid": true,
+    "mean_ms": 1.032,
+    "p50_ms": 1.02,
+    "p95_ms": 1.138,
+    "p99_ms": 1.419
+  }
+}

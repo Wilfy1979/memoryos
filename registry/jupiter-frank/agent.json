@@ -1,8 +1,8 @@
 {
   "id": "jupiter-frank",
-  "name": "Jupiter Studio (Frank Glass Box Router)",
+  "name": "Jupiter Studio (Frank Router)",
   "version": "2.3.0",
-  "description": "Zero-dependency Glass Box AI coding agent & router powered by Frank-v1 (3,246-param CPU MLP, 0 MB VRAM), isolated git worktree issue fixer, and SHA-256 verifiable Trust Receipts.",
+  "description": "ACP coding agent and multi-provider router with isolated git worktree patch testing, dual-model review, and offline-verifiable execution receipts.",
   "repository": "https://github.com/JupiterIsland/memoryos",
   "website": "https://jupiterisland.github.io/memoryos/",
   "authors": [

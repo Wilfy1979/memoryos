@@ -906,6 +906,22 @@ def render_trust_receipt_markdown(receipt: Dict[str, Any]) -> str:
         else ""
     )
 
+    cost_val = float(ce.get("compute_cost_usd", 0.0))
+    vram_val = float(ce.get("local_vram_mb", 0.0))
+    lat_val = ce.get("latency_ms", 0)
+    sel_prov = str(rp.get("selected_provider") or "CPU")
+    sel_mod = str(rp.get("selected_model") or "Frank-v1")
+    is_local_only = any(
+        k in (sel_prov + " " + sel_mod).lower()
+        for k in ("built-in cpu", "offline cpu", "frank-v1", "ollama", "local")
+    )
+    if cost_val > 0.0:
+        cost_str = f"**`${cost_val:.4f}`** metered API spend"
+    elif is_local_only:
+        cost_str = "**`$0.00`** (local host/CPU execution; no external API calls)"
+    else:
+        cost_str = f"**`$0.00`** billed locally (external provider `{sel_prov}` free-tier/grant quota; upstream token spend not metered locally)"
+
     lines = [
         f"### Glass Box Trust Receipt — `{badge}`",
         "",
@@ -914,9 +930,9 @@ def render_trust_receipt_markdown(receipt: Dict[str, Any]) -> str:
         "",
         "| Proof Dimension | Verified Evidence |",
         "| :--- | :--- |",
-        f"| **Neural Route** | `{rp.get('router_model', 'Frank-v1')}` (`{rp.get('router_architecture', '128->24->6')}`, weights `{str(rp.get('weights_sha256', ''))[:12]}...`) classified `{rp.get('frank_intent', 'auto')}` ({round(float(rp.get('frank_confidence', 0.0)) * 100, 1)}%) -> **`{rp.get('selected_model', 'Frank-v1')}`** ({rp.get('selected_provider', 'CPU')}) |",
+        f"| **Neural Route** | `{rp.get('router_model', 'Frank-v1')}` (`{rp.get('router_architecture', '128->24->6')}`, weights `{str(rp.get('weights_sha256', ''))[:12]}...`) classified `{rp.get('frank_intent', 'auto')}` ({round(float(rp.get('frank_confidence', 0.0)) * 100, 1)}%) -> **`{sel_mod}`** ({sel_prov}) |",
         f"| **Why Selected** | {rp.get('why_selected', '')} |",
-        f"| **Compute & Cost** | **`${float(ce.get('compute_cost_usd', 0.0)):.2f}`** (`{float(ce.get('local_vram_mb', 0.0)):.1f} MB` local GPU VRAM · `{ce.get('latency_ms', 0)} ms`) |",
+        f"| **Compute & Cost** | {cost_str} · `{vram_val:.1f} MB` local GPU VRAM · `{lat_val} ms` |",
         f"| **Worktree Diff** | {diff_line} |",
         f"| **Test Gate** | {test_line} |",
         f"| **Consensus Review** | **`{cr.get('verdict', 'NOT_RUN')}`** (`{cr.get('confidence', 0)}%` confidence) by `{cr.get('reviewer_model', 'Gate Auditor')}` |",
@@ -924,15 +940,17 @@ def render_trust_receipt_markdown(receipt: Dict[str, Any]) -> str:
         + cap_row,
         "",
         "<details>",
-        "<summary>Verify this receipt offline in &lt;2 ms (zero third-party dependencies, zero vendor lock-in)</summary>",
+        "<summary>Reproduce &amp; verify this receipt offline (&lt;2 ms, stdlib-only)</summary>",
         "",
         "```bash",
         f"python -B -m src.memoryos.trust_receipts verify {rec_id}.jtrust.json",
         "```",
         "",
+        "**Verification Scope & Caveat:** Passing test gates confirm only that the allowlisted test command exited `0` against the isolated worktree diff; they do not prove full semantic correctness beyond test coverage. Every patch must be reviewed by a human maintainer.",
+        "",
         f"*{GLASS_BOX_PRINCIPLE}*",
         "",
-        "<sub>It's not about the AI — what is it making easy? · Verified by Frank · [Jupiter Studio](https://jupiterisland.github.io/memoryos/)</sub>",
+        "<sub>Traceable execution receipt · Verified by Frank · [Jupiter Studio](https://jupiterisland.github.io/memoryos/)</sub>",
         "</details>",
     ]
     return "\n".join(lines)
