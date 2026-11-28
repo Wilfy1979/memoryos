@@ -91,9 +91,32 @@ def build_wayback_raw_url(timestamp: str, original_url: str) -> str:
     return f"https://web.archive.org/web/{ts}id_/{orig}"
 
 
-def _normalize_cdx_target(url_or_domain: str, match_type: str) -> str:
-    """Normalize a bare domain or URL for Wayback CDX querying."""
+_WAYBACK_SNAPSHOT_URL_RE = re.compile(
+    r"^https?://(?:www\.)?web\.archive\.org/web/(\d{4,14})(?:[a-z]{2}_)?/(https?://.+)$",
+    re.IGNORECASE,
+)
+
+
+def parse_wayback_snapshot_url(url_or_domain: str) -> Tuple[Optional[str], str]:
+    """Unwrap a full Wayback snapshot URL into (timestamp, original_url), or (None, input)."""
     raw = str(url_or_domain or "").strip()
+    m = _WAYBACK_SNAPSHOT_URL_RE.match(raw)
+    if m:
+        return m.group(1), m.group(2).strip()
+    # Also handle web.archive.org/web/<ts>/www.domain... without inner http://
+    m2 = re.match(
+        r"^https?://(?:www\.)?web\.archive\.org/web/(\d{4,14})(?:[a-z]{2}_)?/([^/]+\..+)$",
+        raw,
+        re.IGNORECASE,
+    )
+    if m2:
+        return m2.group(1), f"http://{m2.group(2).strip()}"
+    return None, raw
+
+
+def _normalize_cdx_target(url_or_domain: str, match_type: str) -> str:
+    """Normalize a bare domain, URL, or full Wayback snapshot URL for CDX querying."""
+    _, raw = parse_wayback_snapshot_url(url_or_domain)
     if not raw:
         raise ValueError("url_or_domain must not be empty")
 
@@ -119,8 +142,14 @@ def scan_cdx(
     timeout: float = 20.0,
 ) -> Dict[str, Any]:
     """Query the Wayback Machine CDX API and return deduplicated, enriched snapshots."""
+    pinned_ts, unwrapped_url = parse_wayback_snapshot_url(url_or_domain)
+    effective_match_type = match_type
+    if pinned_ts and unwrapped_url:
+        parsed_u = urllib.parse.urlparse(unwrapped_url)
+        if parsed_u.path and parsed_u.path not in ("/", "") and match_type == "prefix":
+            effective_match_type = "exact"
     try:
-        query_target = _normalize_cdx_target(url_or_domain, match_type)
+        query_target = _normalize_cdx_target(unwrapped_url, effective_match_type)
     except ValueError as exc:
         return {
             "ok": False,
@@ -131,16 +160,18 @@ def scan_cdx(
             "snapshots": [],
         }
 
+    is_wildcard = query_target.endswith("/*")
     params: Dict[str, str] = {
         "url": query_target,
         "output": "json",
         "fl": "timestamp,original,mimetype,statuscode,digest,length",
-        "filter": "statuscode:200",
-        "collapse": "digest",
+        "collapse": "urlkey" if is_wildcard else "digest",
         "limit": str(max(1, int(limit))),
     }
-    if match_type:
-        params["matchType"] = str(match_type).strip()
+    if not is_wildcard:
+        params["filter"] = "statuscode:200"
+        if effective_match_type:
+            params["matchType"] = str(effective_match_type).strip()
     if str(from_year).strip():
         params["from"] = str(from_year).strip()
     if str(to_year).strip():
@@ -149,15 +180,47 @@ def scan_cdx(
     cdx_url = f"https://web.archive.org/cdx/search/cdx?{urllib.parse.urlencode(params)}"
     req = urllib.request.Request(cdx_url, headers={"User-Agent": _USER_AGENT})
 
+    rows: List[Any] = []
+    cdx_err: Optional[str] = None
     try:
         with urllib.request.urlopen(req, timeout=float(timeout)) as resp:
             raw_body = resp.read().decode("utf-8", errors="replace")
         rows = json.loads(raw_body) if raw_body.strip() else []
     except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, ValueError) as exc:
+        cdx_err = str(exc)
+
+    seen: set[Tuple[str, str]] = set()
+    snapshots: List[Dict[str, Any]] = []
+    counts_by_type: Dict[str, int] = {}
+    want_filter = str(media_filter or "all").strip().lower()
+
+    if pinned_ts and unwrapped_url:
+        try:
+            p_raw_url = build_wayback_raw_url(pinned_ts, unwrapped_url)
+            p_media = classify_media_type(unwrapped_url, "text/html" if unwrapped_url.endswith((".html", ".htm", "/")) else "")
+            if not want_filter or want_filter == "all" or p_media == want_filter:
+                seen.add((f"pinned-{pinned_ts}", unwrapped_url))
+                counts_by_type[p_media] = counts_by_type.get(p_media, 0) + 1
+                snapshots.append(
+                    {
+                        "timestamp": pinned_ts,
+                        "original": unwrapped_url,
+                        "mimetype": "text/html" if p_media == "html" else "application/octet-stream",
+                        "statuscode": "200",
+                        "digest": f"PINNED_{pinned_ts}",
+                        "length": 0,
+                        "media_type": p_media,
+                        "raw_url": p_raw_url,
+                    }
+                )
+        except ValueError:
+            pass
+
+    if cdx_err and not snapshots:
         return {
             "ok": False,
             "query": query_target,
-            "error": str(exc),
+            "error": cdx_err,
             "count": 0,
             "counts_by_type": {},
             "snapshots": [],
@@ -167,16 +230,12 @@ def scan_cdx(
         return {
             "ok": True,
             "query": query_target,
-            "count": 0,
-            "counts_by_type": {},
-            "snapshots": [],
+            "count": len(snapshots),
+            "counts_by_type": counts_by_type,
+            "snapshots": snapshots,
         }
 
     header = rows[0]
-    seen: set[Tuple[str, str]] = set()
-    snapshots: List[Dict[str, Any]] = []
-    counts_by_type: Dict[str, int] = {}
-    want_filter = str(media_filter or "all").strip().lower()
 
     for row in rows[1:]:
         if not isinstance(row, list) or len(row) < len(header):
@@ -187,6 +246,8 @@ def scan_cdx(
         mime = str(record.get("mimetype", "")).strip()
         digest = str(record.get("digest", "")).strip()
         statuscode = str(record.get("statuscode", "")).strip()
+        if statuscode and statuscode != "200":
+            continue
         length_raw = str(record.get("length", "0")).strip()
         length_val = int(length_raw) if length_raw.isdigit() else 0
 
@@ -377,6 +438,9 @@ class _PreservationHTMLParser(HTMLParser):
 
     def finalize(self) -> Dict[str, Any]:
         self._flush_text_parts()
+        joined_text = " ".join(self.text_blocks)
+        for m in _PRESERVED_LINE_RE.finditer(joined_text):
+            self._record_heading("line", m.group(1))
         title = " ".join("".join(self._title_parts).split())
         return {
             "title": title,
@@ -488,16 +552,32 @@ def recover_snapshots(
             })
             continue
 
-        req = urllib.request.Request(raw_url, headers={"User-Agent": _USER_AGENT})
-        try:
-            with urllib.request.urlopen(req, timeout=float(timeout)) as resp:
-                data = resp.read()
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            failed.append({"original": orig, "raw_url": raw_url, "error": str(exc)})
-            continue
+        if dest_path.exists() and dest_path.stat().st_size > 0:
+            data = dest_path.read_bytes()
+        else:
+            req = urllib.request.Request(raw_url, headers={"User-Agent": _USER_AGENT})
+            data = None
+            last_exc: Optional[Exception] = None
+            is_real_urlopen = getattr(urllib.request.urlopen, "__module__", "") == "urllib.request"
+            for attempt in range(3):
+                try:
+                    with urllib.request.urlopen(req, timeout=float(timeout)) as resp:
+                        data = resp.read()
+                    if is_real_urlopen:
+                        time.sleep(0.35)
+                    break
+                except (urllib.error.URLError, TimeoutError, OSError) as exc:
+                    last_exc = exc
+                    if is_real_urlopen and attempt < 2:
+                        time.sleep(1.5 * (attempt + 1))
+                    else:
+                        break
+            if data is None:
+                failed.append({"original": orig, "raw_url": raw_url, "error": str(last_exc)})
+                continue
+            dest_path.write_bytes(data)
 
         sha256 = hashlib.sha256(data).hexdigest()
-        dest_path.write_bytes(data)
         total_bytes += len(data)
 
         preserved_headings: List[Dict[str, str]] = []

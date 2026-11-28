@@ -1286,6 +1286,14 @@ def route_task(
     else:
         target_model = forced_model or d3_decision["selected_model"]
 
+    prefer_nv_first = False
+    if isinstance(target_model, str) and target_model.startswith("nv:"):
+        raw_nv = target_model[3:].strip()
+        if raw_nv in ("", "mistralai/mistral-large-2-instruct"):
+            raw_nv = "mistralai/mistral-large-4-1t-a52b"
+        target_model = raw_nv
+        prefer_nv_first = True
+
     messages = _build_messages(
         prompt_text=prompt_text,
         tlb_context=tlb_context,
@@ -1317,6 +1325,11 @@ def route_task(
         elif cloud_provider in ("nvidia", "brev"):
             if has_nv_key:
                 remote_candidates.append(("nvidia", "NVIDIA", "nvidia-brev-remote", "nvidia_brev_direct", nv_model))
+        elif prefer_nv_first:
+            if has_nv_key:
+                remote_candidates.append(("nvidia", "NVIDIA", "nvidia-brev-remote", "nvidia_brev_primary", nv_model))
+            if has_tl_key:
+                remote_candidates.append(("tokenlab", "TokenLab", "tokenlab-remote", "tokenlab_failover", "Qwen3.8-27B"))
         else:
             if has_tl_key:
                 remote_candidates.append(("tokenlab", "TokenLab", "tokenlab-remote", routing_policy, target_model))

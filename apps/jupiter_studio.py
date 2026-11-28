@@ -5940,6 +5940,14 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
             for fb in ("Qwen3.8-27B", "Gemma-4-31B-IT", "DeepSeek-V4.1-Flash"):
                 if fb not in candidate_models:
                     candidate_models.append(fb)
+        elif "Groq" in provider_key:
+            for fb in ("qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b"):
+                if fb not in candidate_models:
+                    candidate_models.append(fb)
+        elif "NVIDIA" in provider_key:
+            for fb in ("mistralai/mistral-large-4-1t-a52b", "nvidia/nemotron-3.5-lightning-30b-a3b"):
+                if fb not in candidate_models:
+                    candidate_models.append(fb)
 
         resp_ctx = None
         active_model = model_name
@@ -5986,8 +5994,8 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
                         pass
                 recorded = _record_provider_runtime_error(provider_key, http_err.code, detail, retry_after=retry_after)
                 is_quota = _is_quota_or_billing_detail(http_err.code, detail)
-                if not is_quota and http_err.code in (429, 502, 503, 504) and idx + 1 < len(candidate_models):
-                    time.sleep(0.5)
+                if not is_quota and http_err.code in (404, 410, 429, 502, 503, 504) and idx + 1 < len(candidate_models):
+                    time.sleep(0.2)
                     continue
                 if recorded:
                     last_exc = RuntimeError(recorded)
@@ -6230,12 +6238,15 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
             messages.append({"role": "user", "content": prompt})
 
         url = f"{base_url.rstrip('/')}/chat/completions"
-        payload = json.dumps({
-            "model": model_name,
-            "messages": messages,
-            "temperature": 0.2,
-            "max_tokens": 1024,
-        }).encode("utf-8")
+        candidate_models = [model_name]
+        if "Groq" in provider_key:
+            for fb in ("qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b"):
+                if fb not in candidate_models:
+                    candidate_models.append(fb)
+        elif "NVIDIA" in provider_key:
+            for fb in ("mistralai/mistral-large-4-1t-a52b", "nvidia/nemotron-3.5-lightning-30b-a3b"):
+                if fb not in candidate_models:
+                    candidate_models.append(fb)
 
         headers = {
             "Content-Type": "application/json",
@@ -6244,41 +6255,53 @@ class JupiterStudioHandler(BaseHTTPRequestHandler):
         if api_key and api_key.upper() != "EMPTY":
             headers["Authorization"] = f"Bearer {api_key}"
 
-        req = urllib.request.Request(
-            url,
-            data=payload,
-            headers=headers,
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=45.0) as resp:
-                data = json.loads(resp.read().decode("utf-8", errors="replace"))
-            choices = data.get("choices") if isinstance(data, dict) else None
-            if not choices or not isinstance(choices[0], dict):
-                return "", f"{provider_key}: empty choices in response"
-            msg = choices[0].get("message") or {}
-            content = msg.get("content")
-            if not content:
-                content = msg.get("reasoning_content") or msg.get("reasoning") or ""
-            return str(content), ""
-        except urllib.error.HTTPError as http_err:
-            detail = ""
-            retry_after = None
+        last_err = ""
+        for idx, cand_model in enumerate(candidate_models):
+            payload = json.dumps({
+                "model": cand_model,
+                "messages": messages,
+                "temperature": 0.2,
+                "max_tokens": 1024,
+            }).encode("utf-8")
+            req = urllib.request.Request(
+                url,
+                data=payload,
+                headers=headers,
+                method="POST",
+            )
             try:
-                if getattr(http_err, "headers", None):
-                    retry_after = http_err.headers.get("Retry-After")
-                detail = http_err.read().decode("utf-8", errors="replace")[:300]
-            except Exception:
-                pass
-            finally:
+                with urllib.request.urlopen(req, timeout=45.0) as resp:
+                    data = json.loads(resp.read().decode("utf-8", errors="replace"))
+                choices = data.get("choices") if isinstance(data, dict) else None
+                if not choices or not isinstance(choices[0], dict):
+                    return "", f"{provider_key}: empty choices in response"
+                msg = choices[0].get("message") or {}
+                content = msg.get("content")
+                if not content:
+                    content = msg.get("reasoning_content") or msg.get("reasoning") or ""
+                return str(content), ""
+            except urllib.error.HTTPError as http_err:
+                detail = ""
+                retry_after = None
                 try:
-                    http_err.close()
+                    if getattr(http_err, "headers", None):
+                        retry_after = http_err.headers.get("Retry-After")
+                    detail = http_err.read().decode("utf-8", errors="replace")[:300]
                 except Exception:
                     pass
-            recorded = _record_provider_runtime_error(provider_key, http_err.code, detail, retry_after=retry_after)
-            return "", recorded or f"{provider_key}: HTTP {http_err.code} {detail}".strip()
-        except Exception as exc:
-            return "", str(exc)
+                finally:
+                    try:
+                        http_err.close()
+                    except Exception:
+                        pass
+                if http_err.code in (404, 410) and idx + 1 < len(candidate_models):
+                    continue
+                recorded = _record_provider_runtime_error(provider_key, http_err.code, detail, retry_after=retry_after)
+                last_err = recorded or f"{provider_key}: HTTP {http_err.code} {detail}".strip()
+                break
+            except Exception as exc:
+                return "", str(exc)
+        return "", last_err
 
     def _call_ollama_chat(
         self,

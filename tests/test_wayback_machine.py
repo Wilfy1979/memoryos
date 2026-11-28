@@ -119,6 +119,22 @@ class TestScanCdx(unittest.TestCase):
         self.assertEqual(res["snapshots"], [])
         self.assertIn("offline", res["error"])
 
+    def test_full_wayback_snapshot_url_unwrapped_and_pinned(self) -> None:
+        full_wb = "https://web.archive.org/web/20070806165752/http://www.pauldraper-music.co.uk/mansunnews.html"
+        with patch(
+            "src.memoryos.wayback_machine.urllib.request.urlopen",
+            side_effect=urllib.error.URLError("cdx timeout"),
+        ):
+            res = scan_cdx(full_wb)
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["query"], "http://www.pauldraper-music.co.uk/mansunnews.html")
+        self.assertEqual(res["count"], 1)
+        self.assertEqual(res["snapshots"][0]["timestamp"], "20070806165752")
+        self.assertEqual(
+            res["snapshots"][0]["raw_url"],
+            "https://web.archive.org/web/20070806165752id_/http://www.pauldraper-music.co.uk/mansunnews.html",
+        )
+
 
 class TestExtractPreservedInfo(unittest.TestCase):
     def test_preservation_mode_headings_scripts_and_media(self) -> None:
